@@ -1,0 +1,454 @@
+{
+  "tx": [
+    {
+      "id": "20f358f8-5b3f-436f-a082-3ae10bf5a8da",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 360,
+      "method": "Cash",
+      "date": "2026-11-28",
+      "customer": "",
+      "cost": 126,
+      "qty": 12
+    },
+    {
+      "id": "8d283a6a-f705-449d-babd-a3c89f22c311",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 120,
+      "method": "Cash",
+      "date": "2026-11-28",
+      "customer": "",
+      "cost": 12,
+      "qty": 6
+    },
+    {
+      "id": "0979436a-8926-4733-8766-524427dff698",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 120,
+      "method": "Card",
+      "date": "2026-11-29",
+      "customer": "",
+      "cost": 42,
+      "qty": 4
+    },
+    {
+      "id": "bdb178e7-3344-45c7-9083-6a77008de533",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 40,
+      "method": "Cash",
+      "date": "2026-11-29",
+      "customer": "",
+      "cost": 4,
+      "qty": 2
+    },
+    {
+      "id": "075f3fcb-81b7-450a-827c-0983474dc0eb",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 240,
+      "method": "Cash",
+      "date": "2026-11-30",
+      "customer": "",
+      "cost": 84,
+      "qty": 8
+    },
+    {
+      "id": "40e65b63-e34a-49a1-814b-fab55ee1fa88",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 80,
+      "method": "Cash",
+      "date": "2026-11-30",
+      "customer": "",
+      "cost": 8,
+      "qty": 4
+    },
+    {
+      "id": "ee91ba11-77a5-4e7f-b746-1427c354eb4b",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 210,
+      "method": "Cash",
+      "date": "2026-12-01",
+      "customer": "",
+      "cost": 73.5,
+      "qty": 7
+    },
+    {
+      "id": "371bfbc6-7a1c-4526-bcb2-528736795b56",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 80,
+      "method": "Cash",
+      "date": "2026-12-01",
+      "customer": "",
+      "cost": 8,
+      "qty": 4
+    },
+    {
+      "id": "c91c90a6-a337-4b91-aef6-5db4d97e7dc6",
+      "type": "expense",
+      "name": "Transport",
+      "amount": 40,
+      "method": "Cash",
+      "date": "2026-12-01",
+      "customer": "",
+      "cost": null
+    },
+    {
+      "id": "6ed93b59-e384-47df-968f-0f95b28bd06d",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 180,
+      "method": "Card",
+      "date": "2026-12-02",
+      "customer": "",
+      "cost": 63,
+      "qty": 6
+    },
+    {
+      "id": "131b3581-5ec1-4abb-9e19-9dabbd81b55b",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 60,
+      "method": "Cash",
+      "date": "2026-12-02",
+      "customer": "",
+      "cost": 6,
+      "qty": 3
+    },
+    {
+      "id": "9bd5964b-d21f-4b76-a465-4d34ee5c2ce3",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 240,
+      "method": "Cash",
+      "date": "2026-12-03",
+      "customer": "",
+      "cost": 84,
+      "qty": 8
+    },
+    {
+      "id": "ccc536fe-c66f-46c4-8de2-6f79fd53dcb1",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 80,
+      "method": "Cash",
+      "date": "2026-12-03",
+      "customer": "",
+      "cost": 8,
+      "qty": 4
+    },
+    {
+      "id": "1d1971f9-681d-4136-a0b6-df1f5ed1c7f8",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 360,
+      "method": "Cash",
+      "date": "2026-12-04",
+      "customer": "",
+      "cost": 126,
+      "qty": 12
+    },
+    {
+      "id": "9e2def51-07fc-42fe-8ef0-7d34579e50d8",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 120,
+      "method": "Cash",
+      "date": "2026-12-04",
+      "customer": "",
+      "cost": 12,
+      "qty": 6
+    },
+    {
+      "id": "9e762d8b-afa5-4806-996a-aca5a813c8dd",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 360,
+      "method": "Card",
+      "date": "2026-12-05",
+      "customer": "",
+      "cost": 126,
+      "qty": 12
+    },
+    {
+      "id": "5090c163-b9f0-4183-9545-44b33cd6b6bf",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 120,
+      "method": "Cash",
+      "date": "2026-12-05",
+      "customer": "",
+      "cost": 12,
+      "qty": 6
+    },
+    {
+      "id": "892541ed-2f82-494d-8e6a-873cb7e045f6",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 120,
+      "method": "Cash",
+      "date": "2026-12-06",
+      "customer": "",
+      "cost": 42,
+      "qty": 4
+    },
+    {
+      "id": "a796f30e-2fdb-47b0-919b-bc673293b91b",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 40,
+      "method": "Cash",
+      "date": "2026-12-06",
+      "customer": "",
+      "cost": 4,
+      "qty": 2
+    },
+    {
+      "id": "0bf6016f-786e-4c8d-9cf5-dc05b894021b",
+      "type": "expense",
+      "name": "Transport",
+      "amount": 40,
+      "method": "Cash",
+      "date": "2026-12-06",
+      "customer": "",
+      "cost": null
+    },
+    {
+      "id": "4ce392d5-cfef-4b9f-b9ae-dd478eb599ca",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 210,
+      "method": "Cash",
+      "date": "2026-12-07",
+      "customer": "",
+      "cost": 73.5,
+      "qty": 7
+    },
+    {
+      "id": "581790c4-1637-477e-a94d-24476684bd72",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 80,
+      "method": "Cash",
+      "date": "2026-12-07",
+      "customer": "",
+      "cost": 8,
+      "qty": 4
+    },
+    {
+      "id": "a2785872-f3e6-4985-bc53-0c8cfe7e6a92",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 180,
+      "method": "Card",
+      "date": "2026-12-08",
+      "customer": "",
+      "cost": 63,
+      "qty": 6
+    },
+    {
+      "id": "189211d7-9d93-46fa-8f08-ac2a0ecddd92",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 60,
+      "method": "Cash",
+      "date": "2026-12-08",
+      "customer": "",
+      "cost": 6,
+      "qty": 3
+    },
+    {
+      "id": "79467d8a-62d3-42a6-aacb-3b022dee04a7",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 240,
+      "method": "Cash",
+      "date": "2026-12-09",
+      "customer": "",
+      "cost": 84,
+      "qty": 8
+    },
+    {
+      "id": "6f4c438e-6158-4c77-a19a-bb1de8c717f7",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 80,
+      "method": "Cash",
+      "date": "2026-12-09",
+      "customer": "",
+      "cost": 8,
+      "qty": 4
+    },
+    {
+      "id": "a1cd2a73-cdd4-4a4d-85fb-651e5df533d9",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 210,
+      "method": "Cash",
+      "date": "2026-12-10",
+      "customer": "",
+      "cost": 73.5,
+      "qty": 7
+    },
+    {
+      "id": "037d953e-b3f0-4044-9c4d-4ce414d5ddd8",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 80,
+      "method": "Cash",
+      "date": "2026-12-10",
+      "customer": "",
+      "cost": 8,
+      "qty": 4
+    },
+    {
+      "id": "b5505ef6-126d-400d-8be3-2e05712a1ea6",
+      "type": "sale",
+      "name": "Standard kota",
+      "amount": 360,
+      "method": "Card",
+      "date": "2026-12-11",
+      "customer": "",
+      "cost": 126,
+      "qty": 12
+    },
+    {
+      "id": "704c493c-753c-4d23-b997-f42f344a09e9",
+      "type": "sale",
+      "name": "Chips portion",
+      "amount": 120,
+      "method": "Cash",
+      "date": "2026-12-11",
+      "customer": "",
+      "cost": 12,
+      "qty": 6
+    },
+    {
+      "id": "ceddf6ce-760e-4502-ad83-b4d51bad7b7f",
+      "type": "expense",
+      "name": "Transport",
+      "amount": 40,
+      "method": "Cash",
+      "date": "2026-12-11",
+      "customer": "",
+      "cost": null
+    },
+    {
+      "id": "ccb9b58e-ab69-406a-b353-d53265c01049",
+      "type": "credit",
+      "name": "Standard kota",
+      "amount": 60,
+      "method": "Credit",
+      "date": "2026-12-03",
+      "customer": "Customer A",
+      "cost": 21,
+      "qty": 2
+    },
+    {
+      "id": "5f29385e-d161-4982-a51a-9327ae97f9f5",
+      "type": "credit",
+      "name": "Standard kota",
+      "amount": 90,
+      "method": "Credit",
+      "date": "2026-12-11",
+      "customer": "Customer A",
+      "cost": 31.5,
+      "qty": 3
+    },
+    {
+      "id": "f9a7aa3e-271e-46f3-8b3a-08fcefe515a1",
+      "type": "repayment",
+      "name": "Repayment",
+      "amount": 30,
+      "method": "Cash",
+      "date": "2026-12-09",
+      "customer": "Customer A",
+      "cost": null
+    },
+    {
+      "id": "817c0161-a43a-4633-8dce-4cba85f32b52",
+      "type": "expense",
+      "name": "Gas",
+      "amount": 30,
+      "method": "Cash",
+      "date": "2026-12-08",
+      "customer": "",
+      "cost": null
+    }
+  ],
+  "stock": [
+    {
+      "id": "s1",
+      "name": "Bread",
+      "unit": "loaves",
+      "cost": 15,
+      "estPrice": 17,
+      "onHand": 13,
+      "fullQty": 24
+    },
+    {
+      "id": "s2",
+      "name": "Potatoes",
+      "unit": "bags",
+      "cost": 120,
+      "estPrice": 130,
+      "onHand": 0.25,
+      "fullQty": 1
+    },
+    {
+      "id": "s3",
+      "name": "Eggs",
+      "unit": "pieces",
+      "cost": 3,
+      "estPrice": 3.5,
+      "onHand": 80,
+      "fullQty": 120
+    }
+  ],
+  "products": [
+    {
+      "id": "p1",
+      "name": "Standard kota",
+      "price": 30,
+      "batchSize": 10,
+      "batchIngredients": [
+        {
+          "stockId": "s1",
+          "qty": 5
+        },
+        {
+          "stockId": "s3",
+          "qty": 10
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "name": "Chips portion",
+      "price": 20,
+      "batchSize": 60,
+      "batchIngredients": [
+        {
+          "stockId": "s2",
+          "qty": 1
+        }
+      ]
+    }
+  ],
+  "batches": [
+    {
+      "id": "529357ce-8511-447f-bb5b-29349a896996",
+      "productId": "p1",
+      "productName": "Standard kota",
+      "batches": 1,
+      "items": 10,
+      "date": "2026-12-11",
+      "ingredientCost": 105
+    }
+  ]
+}

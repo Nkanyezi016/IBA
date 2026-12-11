@@ -1,12 +1,12 @@
 'use strict';
-/* IBA: Intelligent Business Assistant. MVP frontend with five pages. */
-const KEY = 'iba-v2', OLD_KEY = 'iba-v1', DAY = 864e5, LOW = 25;
+/* IBA: Intelligent Business Assistant. Frontend (talks to the IBA server). */
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const PAGES = ['Home', 'Money', 'Assistant', 'Stock', 'Insights'];
 const SALES = ['sale', 'credit'];
 const METHODS = ['Cash', 'Card', 'EFT', 'Credit'];
 const TYPES = ['sale', 'credit', 'repayment', 'expense', 'purchase'];
 const LABELS = { sale: 'Sale', credit: 'Credit sale', repayment: 'Repayment', expense: 'Expense', purchase: 'Ingredient purchase' };
+const LOW = 25; // ingredient is "running low" at or below this % of its full quantity
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,82 +21,26 @@ const dayOf = s => new Date(s + 'T00:00');
 const addDays = (s, n) => { const d = dayOf(s); d.setDate(d.getDate() + n); return iso(d); };
 const wdIndex = s => (dayOf(s).getDay() + 6) % 7; // Monday = 0
 const weekStart = s => addDays(s, -wdIndex(s));
-const uid = () => globalThis.crypto?.randomUUID?.() || String(Date.now() + Math.random());
+const monthStart = s => s.slice(0, 8) + '01';
 const pctChange = (a, b) => b > 0 ? Math.round((a - b) / b * 100) : null;
-const estLeft = s => r2(num(s.qty) * num(s.level) / 100);
 
-function recipeCost(p, stock = state.stock) {
-  return r2((p.recipe || []).reduce((a, r) => {
-    const s = stock.find(x => x.id === r.stockId);
-    return a + (s ? num(r.qty) * num(s.cost) : 0);
-  }, 0));
+/* ---------- server ---------- */
+let state = null;
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  return data;
+}
+function save() {
+  return api('PUT', '/api/state', state).catch(e => toast('Could not save: ' + e.message));
 }
 
-function seed() {
-  const stock = [
-    { id: 's1', name: 'Bread', qty: 3, unit: 'loaves', level: 50, cost: 15 },
-    { id: 's2', name: 'Potatoes', qty: 1, unit: 'bags', level: 25, cost: 120, yield: 60 },
-    { id: 's3', name: 'Eggs', qty: 12, unit: 'pieces', level: 75, cost: 3 }
-  ];
-  const products = [
-    { id: 'p1', name: 'Standard kota', price: 30, recipe: [{ stockId: 's1', qty: 0.5 }, { stockId: 's3', qty: 1 }] },
-    { id: 'p2', name: 'Chips portion', price: 20, recipe: [{ stockId: 's2', qty: 1 / 60 }] }
-  ];
-  const mk = (p, qty, method, date, customer = '') => ({
-    id: uid(), type: method === 'Credit' ? 'credit' : 'sale', name: p.name, qty,
-    amount: r2(p.price * qty), cost: r2(recipeCost(p, stock) * qty), method, date, customer
-  });
-  const now = today(), tx = [];
-  for (let i = 13; i >= 0; i--) {
-    const date = addDays(now, -i), wd = wdIndex(date);
-    const kotas = wd === 4 || wd === 5 ? 12 : wd === 6 ? 4 : 6 + (i % 3);
-    tx.push(mk(products[0], kotas, i % 3 === 0 ? 'Card' : 'Cash', date));
-    tx.push(mk(products[1], Math.round(kotas / 2), 'Cash', date));
-    if (i % 5 === 0) tx.push({ id: uid(), type: 'expense', name: 'Transport', amount: 40, method: 'Cash', date });
-  }
-  tx.push(mk(products[0], 2, 'Credit', addDays(now, -8), 'Customer A'));
-  tx.push(mk(products[0], 3, 'Credit', now, 'Customer A'));
-  tx.push({ id: uid(), type: 'repayment', name: 'Repayment', amount: 30, method: 'Cash', date: addDays(now, -2), customer: 'Customer A' });
-  tx.push({ id: uid(), type: 'expense', name: 'Gas', amount: 30, method: 'Cash', date: addDays(now, -3) });
-  tx.push({ id: uid(), type: 'purchase', name: 'Potatoes', qty: 1, amount: 120, method: 'Cash', date: addDays(now, -7) });
-  return { tx, stock, products };
-}
-
-const isRec = x => x && typeof x === 'object' && Number.isFinite(Number(x.amount));
-const isStock = x => x && typeof x === 'object' && Number.isFinite(Number(x.level));
-
-function load() {
-  for (const k of [KEY, OLD_KEY]) {
-    try {
-      const s = JSON.parse(localStorage.getItem(k));
-      if (s && Array.isArray(s.tx) && Array.isArray(s.stock)) {
-        return {
-          tx: s.tx.filter(isRec),
-          stock: s.stock.filter(isStock),
-          products: Array.isArray(s.products) ? s.products.filter(p => p && p.name) : seed().products
-        };
-      }
-    } catch { /* try next key */ }
-  }
-  return seed();
-}
-
-let state = load();
-let storageWarned = false;
-const save = () => {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch {
-    if (!storageWarned) {
-      storageWarned = true;
-      setTimeout(() => toast('Storage is unavailable. Changes will be lost when you leave this page.'), 50);
-    }
-  }
-};
-save();
-
+/* ---------- UI state ---------- */
 const ui = {
   filter: 'all', search: '', txf: null, sf: null, pf: null, prodOpen: false,
-  quick: null, chat: [], pending: null, recording: false, recorder: null, stream: null, audio: null
+  quick: null, chat: [], pending: null, recording: false, recorder: null, stream: null, audio: null,
+  rfrom: '', rto: '', rdata: null, rerr: '', batchErr: ''
 };
 
 function toast(msg) {
@@ -107,6 +51,17 @@ function toast(msg) {
 }
 function fail(id, msg) { const el = $('#' + id); if (el) el.textContent = msg; }
 
+/* ---------- ingredients and products ---------- */
+const stockName = id => state.stock.find(x => x.id === id)?.name || 'Removed ingredient';
+const levelPct = s => s.fullQty > 0 ? Math.max(0, Math.min(100, Math.round(num(s.onHand) / num(s.fullQty) * 100))) : 0;
+const isLow = s => levelPct(s) <= LOW;
+const batchCost = p => (p.batchIngredients || []).reduce((a, r) => {
+  const s = state.stock.find(x => x.id === r.stockId);
+  return a + (s ? num(r.qty) * num(s.cost) : 0);
+}, 0);
+const itemCost = p => r2(batchCost(p) / Math.max(1, num(p.batchSize)));
+
+/* ---------- money rules ---------- */
 function totals(list) {
   const sum = types => list.filter(x => types.includes(x.type)).reduce((a, x) => a + num(x.amount), 0);
   const sales = sum(SALES);
@@ -121,14 +76,12 @@ function totals(list) {
     missing: list.some(x => SALES.includes(x.type) && (x.cost == null || x.cost === ''))
   };
 }
-
 function owesError(list) {
   const bal = {};
   for (const t of list) if (['credit', 'repayment'].includes(t.type))
     bal[t.customer] = (bal[t.customer] || 0) + (t.type === 'credit' ? num(t.amount) : -num(t.amount));
   return Object.values(bal).some(v => v < -0.001) ? 'Repayments cannot be more than the customer owes.' : '';
 }
-
 function validate(x, exceptId) {
   if (!(num(x.amount) > 0)) return 'Enter an amount above zero.';
   if (x.method === 'Credit' && x.type === 'sale') x.type = 'credit';
@@ -182,11 +135,11 @@ function demand() {
   });
 }
 function periodCompare() {
-  const now = today(), wkStart = weekStart(now);
+  const now = today(), wk = weekStart(now);
   const inRange = (a, b) => state.tx.filter(x => x.date >= a && x.date <= b);
-  const mStart = now.slice(0, 8) + '01', prevEnd = addDays(mStart, -1), prevStart = prevEnd.slice(0, 8) + '01';
+  const mStart = monthStart(now), prevEnd = addDays(mStart, -1), prevStart = monthStart(prevEnd);
   return {
-    wk1: totals(inRange(wkStart, now)), wk0: totals(inRange(addDays(wkStart, -7), addDays(wkStart, -1))),
+    wk1: totals(inRange(wk, now)), wk0: totals(inRange(addDays(wk, -7), addDays(wk, -1))),
     m1: totals(inRange(mStart, now)), m0: totals(inRange(prevStart, prevEnd))
   };
 }
@@ -200,7 +153,6 @@ function productIn(text) {
   const q = text.toLowerCase();
   return state.products.find(p => q.includes(p.name.toLowerCase())) || null;
 }
-const stockName = id => state.stock.find(x => x.id === id)?.name || 'Removed ingredient';
 
 /* ---------- view helpers ---------- */
 const hero = (eyebrow, title, text, extra = '') =>
@@ -226,7 +178,7 @@ function recommendations() {
     if (wdIndex(addDays(now, 1)) === busy) list.push({ h: 'Prepare for tomorrow', p: `${WD[busy]} is usually your busiest day. Check your ingredient stock before closing.`, go: 'stock' });
     else list.push({ h: 'Know your busy days', p: `${WD[busy]} is usually your busiest day.`, go: 'insights' });
   }
-  const low = state.stock.filter(x => num(x.level) <= LOW);
+  const low = state.stock.filter(isLow);
   if (low.length) list.push({ h: 'Restock low items', p: `${low.map(x => x.name).join(', ')} ${low.length > 1 ? 'are' : 'is'} running low.`, go: 'stock' });
   if (all.debt > 0.001) list.push({ h: 'Collect outstanding payments', p: `You have ${money(all.debt)} in outstanding customer payments.`, go: 'money' });
   if (all.missing) list.push({ h: 'Add food costs', p: 'Some sales have no food cost, so profit may be overstated.', go: 'money' });
@@ -272,7 +224,7 @@ function quickForm() {
   if (!p) { ui.quick = null; return ''; }
   return `<form id="quickform" class="formgrid quick">
     <label>Quantity<input name="qty" type="number" min="1" step="1" value="1" required></label>
-    <label>Amount (R, blank = price × quantity)<input name="amount" type="number" min="0.01" step="0.01" placeholder="${p.price * 1}"></label>
+    <label>Amount (R, blank = price × quantity)<input name="amount" type="number" min="0.01" step="0.01" placeholder="${p.price}"></label>
     <label>Payment<select name="method">${METHODS.map(m => `<option>${m}</option>`).join('')}</select></label>
     <label>Customer (credit only)<input name="customer" maxlength="60" placeholder="e.g. Thabo"></label>
     <div class="actions wide"><button class="primary">Save ${esc(p.name)}</button><button type="button" class="secondary" data-qcancel="1">Cancel</button></div>
@@ -305,7 +257,8 @@ function txForm() {
 function moneyView() {
   const all = totals(state.tx);
   const filters = ['all', ...TYPES].map(x => `<button class="pill ${ui.filter === x ? 'active' : ''}" data-filter="${x}">${x === 'all' ? 'All' : label(x)}</button>`).join('');
-  return hero('Your money', 'Know where every rand goes.', 'Record a sale in seconds, then track expenses, payments and customer credit.') +
+  return hero('Your money', 'Know where every rand goes.', 'Record a sale in seconds, then track expenses, payments and customer credit.',
+    '<div class="actions"><button class="secondary" data-go="records">Financial records →</button></div>') +
   `<div class="grid section">${metric('Sales', all.sales, 'All recorded sales')}${metric('Money received', all.paid, 'Cash, card and EFT')}${metric('Estimated profit', all.profit, all.missing ? 'Some food costs missing' : 'After food costs and expenses')}${metric('Outstanding credit', all.debt, 'Still to collect', true)}</div>
   <section class="panel section"><div class="sectionhead"><h3>Quick sale</h3><span class="muted">Choose a product, then save</span></div>
     <div class="actions">${state.products.map(p => `<button class="pill ${ui.quick === p.id ? 'active' : ''}" data-quick="${p.id}">${esc(p.name)} · ${money(p.price)}</button>`).join('')}<button class="pill" data-add="1">Other entry</button></div>
@@ -316,71 +269,129 @@ function moneyView() {
     <div class="actions toolbar">${filters}</div><div id="rows">${table(filtered())}</div></section>`;
 }
 
+/* ---------- page: Financial records ---------- */
+function recordsView() {
+  const d = ui.rdata;
+  const period = ui.rfrom || ui.rto ? `${ui.rfrom || 'start'} to ${ui.rto || 'today'}` : 'All recorded dates';
+  const qs = `from=${encodeURIComponent(ui.rfrom)}&to=${encodeURIComponent(ui.rto)}`;
+  const row = (n, v, strong = false) => `<div class="stockrow note"><span>${esc(n)}</span><b>${strong ? '<strong>' : ''}${money(v)}${strong ? '</strong>' : ''}</b></div>`;
+  const body = !d ? `<p>${ui.rerr ? esc(ui.rerr) : 'Loading records…'}</p>` : `
+    <div class="grid three section">
+      <article class="metric"><small>Sales</small><strong>${money(d.sales)}</strong><small>${money(d.creditSales)} on credit</small></article>
+      <article class="metric"><small>Estimated profit</small><strong>${money(d.estimatedProfit)}</strong><small>After food cost and expenses</small></article>
+      <article class="metric"><small>Outstanding credit</small><strong class="accent">${money(d.outstandingTotal)}</strong><small>Owed by customers now</small></article>
+    </div>
+    <div class="grid two section">
+      <section class="panel"><h3>Income</h3>
+        ${row('Sales', d.sales)}${row('Money received', d.moneyReceived)}
+        ${d.moneyIn.map(m => row('  ' + m.method, m.amount)).join('')}
+        ${row('Repayments received', d.repaymentsReceived)}
+      </section>
+      <section class="panel"><h3>Costs and results</h3>
+        ${row('Food cost of sales', d.costOfSales)}${row('Gross profit', d.grossProfit)}
+        ${row('Operating expenses', d.expenses)}${d.expenseBreakdown.map(e => row('  ' + e.name, e.amount)).join('')}
+        ${row('Ingredient purchases', d.purchases)}${d.purchaseBreakdown.map(e => row('  ' + e.name, e.amount)).join('')}
+        ${row('Estimated profit', d.estimatedProfit, true)}${row('Cash position', d.cashPosition)}
+      </section>
+    </div>
+    <section class="panel section"><h3>Customer balances</h3>
+      ${d.outstandingCredit.length ? d.outstandingCredit.map(c => row(c.customer || 'Unnamed', c.balance)).join('') : '<p>No outstanding customer balances.</p>'}</section>
+    <section class="panel section"><h3>Ledger</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th><th>Entry</th><th>Customer</th><th>Payment</th><th>Amount</th></tr></thead><tbody>
+      ${d.ledger.map(l => `<tr><td>${esc(l.date)}</td><td>${esc(label(l.type))}</td><td>${esc(l.qty ? l.qty + ' × ' : '')}${esc(l.entry)}</td><td>${esc(l.customer)}</td><td>${esc(l.method)}</td><td>${money(l.amount)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No entries in this period.</td></tr>'}
+      </tbody></table></div></section>`;
+  return `<section class="hero"><div><div class="eyebrow">Financial records</div><h1>Statement</h1><p>${esc(period)}. Use this for formal records, banks or tax.</p></div></section>
+  <section class="panel section no-print"><form id="recform" class="formgrid">
+    <label>From<input type="date" name="from" value="${esc(ui.rfrom)}"></label>
+    <label>To<input type="date" name="to" value="${esc(ui.rto)}"></label>
+    <div class="actions wide"><button class="primary">Show records</button>
+      <button type="button" class="secondary" data-rperiod="month">This month</button>
+      <button type="button" class="secondary" data-rperiod="last">Last month</button>
+      <button type="button" class="secondary" data-rperiod="all">All dates</button></div>
+  </form>
+  <div class="actions"><a class="primary button-link" href="/api/records.csv?${qs}">Download CSV</a><button class="secondary" data-print="1">Print / save as PDF</button><button class="link" data-go="money">← Back to Money</button></div></section>
+  <div id="statement">${body}</div>`;
+}
+
 /* ---------- page: Stock ---------- */
 function stockEditor() {
   const x = ui.sf.edit ? state.stock.find(s => s.id === ui.sf.edit) || {} : {};
-  return `<section class="formpanel"><h2>${ui.sf.edit ? 'Update' : 'Add'} ingredient</h2><p>Stock levels are estimates, not exact measurements.</p>
+  return `<section class="formpanel"><h2>${ui.sf.edit ? 'Update' : 'Add'} ingredient</h2><p>Quantities are what you have on hand, in your own units. Estimated prices are for demo only.</p>
   <form id="stockform"><div class="formgrid">
     <label>Ingredient<input name="name" required maxlength="60" value="${esc(x.name || '')}"></label>
-    <label>Recorded quantity<input name="qty" type="number" min="0" step="any" required value="${esc(x.qty ?? '')}"></label>
-    <label>Unit<input name="unit" required value="${esc(x.unit || '')}" placeholder="bag, loaf, kg, piece"></label>
-    <label>Cost per unit (R)<input name="cost" type="number" min="0" step="0.01" required value="${esc(x.cost ?? '')}"></label>
-    <label>Approximate stock level<select name="level">${[0, 25, 50, 75, 100].map(v => `<option value="${v}" ${(x.level ?? 100) === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
-    <label>Portions per unit (optional)<input name="yield" type="number" min="1" step="1" value="${esc(x.yield ?? '')}"></label>
+    <label>Unit<input name="unit" required maxlength="20" value="${esc(x.unit || '')}" placeholder="bag, loaf, kg, piece"></label>
+    <label>Quantity on hand<input name="onHand" type="number" min="0" step="any" required value="${esc(x.onHand ?? '')}"></label>
+    <label>Full quantity (after a full restock)<input name="fullQty" type="number" min="0" step="any" required value="${esc(x.fullQty ?? '')}"></label>
+    <label>Your cost per unit (R)<input name="cost" type="number" min="0" step="0.01" required value="${esc(x.cost ?? '')}"></label>
+    <label>Estimated market price per unit (R, demo)<input name="estPrice" type="number" min="0" step="0.01" value="${esc(x.estPrice ?? '')}"></label>
   </div><div class="actions"><button class="primary">Save ingredient</button><button type="button" class="secondary" data-sclose="1">Cancel</button></div>
   <p class="danger" id="stockError" role="alert"></p></form></section>`;
 }
 function purchaseForm() {
   const pre = state.stock.find(s => s.id === ui.pf.id) || state.stock[0];
   if (!pre) return '';
-  return `<section class="formpanel"><div class="sectionhead"><div><h2>Record ingredient purchase</h2><p>Updates stock and adds a purchase to your money records.</p></div><button class="link" data-pclose="1">✕</button></div>
+  return `<section class="formpanel"><div class="sectionhead"><div><h2>Record ingredient purchase</h2><p>Adds to stock and to your money records.</p></div><button class="link" data-pclose="1">✕</button></div>
   <form id="purchaseform"><div class="formgrid">
-    <label>Ingredient<select name="id">${state.stock.map(x => `<option value="${esc(x.id)}" ${x.id === pre.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.unit)})</option>`).join('')}</select></label>
+    <label>Ingredient<select name="stockId">${state.stock.map(x => `<option value="${esc(x.id)}" ${x.id === pre.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.unit)})</option>`).join('')}</select></label>
     <label>Quantity bought<input name="qty" type="number" min="0.01" step="any" required></label>
-    <label>Price per unit (R)<input name="cost" type="number" min="0" step="0.01" required value="${pre.cost}"></label>
+    <label>Price per unit paid (R)<input name="cost" type="number" min="0" step="0.01" required value="${pre.cost}"></label>
     <label>Date<input name="date" type="date" required value="${today()}"></label>
-  </div><div class="actions"><button class="primary">Save purchase</button><button type="button" class="secondary" data-pclose="1">Cancel</button></div>
+  </div><p class="muted">Estimated market price for ${esc(pre.name)}: ${pre.estPrice ? money(pre.estPrice) + ' per ' + esc(pre.unit) + ' (demo)' : 'not set'}</p>
+  <div class="actions"><button class="primary">Save purchase</button><button type="button" class="secondary" data-pclose="1">Cancel</button></div>
   <p class="danger" id="purchaseError" role="alert"></p></form></section>`;
 }
 function productForm() {
   const opts = state.stock.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.unit)})</option>`).join('');
-  return `<section class="formpanel"><h2>Add product</h2><p>List the ingredients used for one item. Food cost is calculated from ingredient prices.</p>
+  return `<section class="formpanel"><h2>Add product</h2><p>Enter the ingredients for one batch. Food cost per item is worked out from ingredient prices.</p>
   <form id="prodform"><div class="formgrid">
     <label>Product name<input name="name" required maxlength="60" placeholder="e.g. Standard kota"></label>
-    <label>Selling price (R)<input name="price" type="number" min="0.01" step="0.01" required></label>
-    ${[0, 1, 2].map(i => `<label>Ingredient ${i + 1}<select name="ing${i}"><option value="">None</option>${opts}</select></label><label>Quantity used per item<input name="qty${i}" type="number" min="0" step="any" placeholder="e.g. 0.5"></label>`).join('')}
+    <label>Selling price per item (R)<input name="price" type="number" min="0.01" step="0.01" required></label>
+    <label>Items per batch<input name="batchSize" type="number" min="1" step="1" required placeholder="e.g. 10"></label>
+    <span></span>
+    ${[0, 1, 2].map(i => `<label>Ingredient ${i + 1}<select name="ing${i}"><option value="">None</option>${opts}</select></label><label>Amount used per batch<input name="qty${i}" type="number" min="0" step="any" placeholder="e.g. 5"></label>`).join('')}
   </div><div class="actions"><button class="primary">Save product</button><button type="button" class="secondary" data-pcancel="1">Cancel</button></div>
   <p class="danger" id="prodError" role="alert"></p></form></section>`;
 }
+function batchPanel() {
+  if (!state.products.length) return '<p>Add a product below to record batches.</p>';
+  return state.products.map(p => {
+    const uses = (p.batchIngredients || []).map(r => `${r2(num(r.qty))} ${esc(state.stock.find(s => s.id === r.stockId)?.unit || '')} ${esc(stockName(r.stockId))}`).join(', ') || 'no ingredients listed';
+    return `<form class="batchform stockrow note" data-pid="${esc(p.id)}"><div><b>${esc(p.name)}</b><br><small>One batch = ${p.batchSize} items. Uses: ${uses}.</small></div>
+      <div class="actions"><input name="batches" type="number" min="1" step="1" value="1" aria-label="Number of batches" style="width:90px;min-height:40px"><button class="primary">Record batch</button></div></form>`;
+  }).join('') + `<p class="danger" id="batchError" role="alert">${esc(ui.batchErr)}</p>`;
+}
 function stockView() {
-  const low = state.stock.filter(x => num(x.level) <= LOW);
-  const value = state.stock.reduce((a, x) => a + estLeft(x) * num(x.cost), 0);
+  const low = state.stock.filter(isLow);
+  const cost = state.stock.reduce((a, x) => a + num(x.onHand) * num(x.cost), 0);
+  const market = state.stock.reduce((a, x) => a + num(x.onHand) * num(x.estPrice), 0);
   const cards = state.stock.map(x => {
-    const isLow = num(x.level) <= LOW;
-    return `<article class="panel"><div class="stockrow"><h3>${esc(x.name)}</h3><span class="tag ${isLow ? 'pink' : ''}">${isLow ? 'Running low' : 'In stock'}</span></div>
-      <p>About ${estLeft(x)} ${esc(x.unit)} left · ${money(x.cost)} per ${esc(x.unit)}</p>
-      <div class="bar"><span style="width:${num(x.level)}%"></span></div><p>Estimated level: ${num(x.level)}%</p>
+    const low1 = isLow(x), pct = levelPct(x);
+    return `<article class="panel"><div class="stockrow"><h3>${esc(x.name)}</h3><span class="tag ${low1 ? 'pink' : ''}">${low1 ? 'Running low' : 'In stock'}</span></div>
+      <p>${r2(num(x.onHand))} ${esc(x.unit)} on hand · your cost ${money(x.cost)} per ${esc(x.unit)}</p>
+      <p class="muted">Estimated market price: ${x.estPrice ? money(x.estPrice) + ' per ' + esc(x.unit) + ' (demo)' : 'not set'}</p>
+      <div class="bar"><span style="width:${pct}%"></span></div><p>${pct}% of a full stock</p>
       <div class="actions"><button class="secondary" data-adj="${esc(x.id)}" data-d="-25">Used 25%</button><button class="secondary" data-adj="${esc(x.id)}" data-d="25">Added 25%</button>
       <button class="link" data-purchase="${esc(x.id)}">Record purchase</button><button class="link" data-sedit="${esc(x.id)}">Edit</button><button class="link" data-sdel="${esc(x.id)}">Remove</button></div></article>`;
   }).join('');
   const products = state.products.map(p => {
-    const c = recipeCost(p);
-    const uses = (p.recipe || []).map(r => `${r2(num(r.qty))} × ${esc(stockName(r.stockId))}`).join(', ') || 'No ingredients listed';
-    return `<article class="panel"><h3>${esc(p.name)}</h3><p>Price ${money(p.price)} · food cost ${money(c)} · profit ${money(p.price - c)} per item</p><p class="muted">Uses: ${uses}</p><div class="actions"><button class="link" data-pdel="${esc(p.id)}">Remove</button></div></article>`;
+    const c = itemCost(p), uses = (p.batchIngredients || []).map(r => `${r2(num(r.qty))} × ${esc(stockName(r.stockId))}`).join(', ') || 'No ingredients listed';
+    return `<article class="panel"><h3>${esc(p.name)}</h3><p>Price ${money(p.price)} · food cost ${money(c)} · profit ${money(p.price - c)} per item</p><p class="muted">Per batch of ${p.batchSize}: ${uses}</p><div class="actions"><button class="link" data-pdel="${esc(p.id)}">Remove</button></div></article>`;
   }).join('');
-  return hero('Your ingredients', 'Know what you have.', 'Track ingredient prices, estimated stock and the recipes behind each product.') +
+  const batchLog = state.batches.slice(-5).reverse().map(b => `<div class="stockrow note"><span>${esc(b.date)} · ${b.batches} × ${esc(b.productName)} (${b.items} items)</span><b>${money(b.ingredientCost)} ingredients</b></div>`).join('') || '<p>No batches recorded yet.</p>';
+  return hero('Your ingredients', 'Know what you have.', 'Record a batch and the ingredients it used are taken off automatically.') +
   `<div class="grid three section"><article class="metric"><small>Ingredients</small><strong>${state.stock.length}</strong><small>Tracked</small></article>
     <article class="metric"><small>Running low</small><strong class="accent">${low.length}</strong><small>At 25% or less</small></article>
-    <article class="metric"><small>Estimated stock value</small><strong>${money(value)}</strong><small>Based on estimated levels</small></article></div>
+    <article class="metric"><small>Stock value</small><strong>${money(cost)}</strong><small>At your costs · market ${money(market)} (demo)</small></article></div>
+  <section class="panel section"><h3>Make a batch</h3><p>Tell IBA you made a batch. Ingredients for each batch are taken off your stock.</p>${batchPanel()}</section>
   <section class="panel section"><h3>Low stock and recommended purchases</h3>
-    ${low.length ? low.map(x => `<div class="stockrow note"><span><b>${esc(x.name)}</b> · ${num(x.level)}% left · suggested: restock 1 ${esc(x.unit)} (about ${money(x.cost)})</span><button class="primary" data-purchase="${esc(x.id)}">Record purchase</button></div>`).join('') : '<p>Nothing is running low.</p>'}</section>
+    ${low.length ? low.map(x => `<div class="stockrow note"><span><b>${esc(x.name)}</b> · ${levelPct(x)}% left · suggested: restock 1 ${esc(x.unit)}${x.estPrice ? ' (about ' + money(x.estPrice) + ' market, demo)' : ''}</span><button class="primary" data-purchase="${esc(x.id)}">Record purchase</button></div>`).join('') : '<p>Nothing is running low.</p>'}</section>
   ${ui.pf ? purchaseForm() : ''}
   <div class="sectionhead section"><h2>Ingredient cupboard</h2><button class="primary" data-sadd="1">+ Add ingredient</button></div>
   ${ui.sf ? stockEditor() : ''}
   <div class="grid two">${cards || '<p>No ingredients added yet.</p>'}</div>
-  <div class="sectionhead section"><h2>Products and recipes</h2><button class="primary" data-padd="1">+ Add product</button></div>
+  <div class="sectionhead section"><h2>Products and batch recipes</h2><button class="primary" data-padd="1">+ Add product</button></div>
   ${ui.prodOpen ? productForm() : ''}
-  <div class="grid two">${products || '<p>No products yet.</p>'}</div>`;
+  <div class="grid two">${products || '<p>No products yet.</p>'}</div>
+  <section class="panel section"><h3>Recent batches</h3>${batchLog}</section>`;
 }
 
 /* ---------- page: Assistant ---------- */
@@ -391,8 +402,8 @@ function pendingCard() {
     <div class="actions"><button class="primary" data-confirm="1">Confirm</button><button class="secondary" data-reject="1">Cancel</button></div></div>`;
 }
 function assistantView() {
-  const msgs = ui.chat.length ? ui.chat : [{ role: 'assistant', text: 'Dumela! Try “sale R120 cash”, “expense R50 transport”, “credit R40 for Thabo”, or ask about profit, credit, stock or your busiest day.' }];
-  return hero('Your business companion', 'Just tell me what happened.', 'Record sales, expenses and credit, or ask what to do next. English and Sesotho voice input is planned.') +
+  const msgs = ui.chat.length ? ui.chat : [{ role: 'assistant', text: 'Dumela! Try “sale R120 cash”, “expense R50 transport”, “credit R40 for Thabo”, “I made 2 batches of Standard kota”, or ask about profit, credit, stock or your busiest day.' }];
+  return hero('Your business companion', 'Just tell me what happened.', 'Record sales, expenses, credit and batches, or ask what to do next. English and Sesotho voice input is planned.') +
   `<section class="panel section"><div class="sectionhead"><div><h3>Talk to IBA<span style="color:var(--pink)">.</span></h3><p>Local rule-based preview · not a connected AI model</p></div><span class="tag pink">Demo</span></div>
     <div class="actions">${[['My profit today', 'How much profit did I make today?'], ['Shopping advice', 'What should I buy?'], ['My credit', 'How much am I owed?'], ['Busiest day', 'When do I sell the most?']].map(([l, p]) => `<button class="pill" data-prompt="${esc(p)}">${l}</button>`).join('')}</div>
     <div class="chat" aria-live="polite">${msgs.map(x => `<div class="bubble ${x.role}">${esc(x.text)}</div>`).join('')}${ui.pending ? pendingCard() : ''}</div>
@@ -404,14 +415,13 @@ function assistantView() {
 function insightsView() {
   const wd = weekdayTotals(), best = busiestDay(), prods = productStats(), outs = outflows();
   const pc = periodCompare(), all = totals(state.tx), dem = demand(), names = state.products.map(p => p.name);
-  const low = state.stock.filter(x => num(x.level) <= LOW);
+  const low = state.stock.filter(isLow);
   const chg = (a, b) => { const c = pctChange(a, b); return c == null ? '' : ` (${c > 0 ? '+' : ''}${c}%)`; };
-  const bestProfit = prods[0];
   const maxOut = Math.max(1, ...outs.map(o => o[1]));
   const owed = creditBalances().map(([k, v]) => `${k || 'Unnamed'} ${money(v)}`).join(', ');
   let why;
   if (all.cash < 0) why = `Your recorded spending (${money(all.expenses + all.purchases)}) is more than the money you have received (${money(all.paid)}).${outs[0] ? ' The biggest outflow is ' + outs[0][0] + '.' : ''}`;
-  else if (all.debt > all.paid / 2 && all.debt > 0) why = `Much of your sales is still unpaid: ${money(all.debt)} is owed to you. Collecting it would help your cash.`;
+  else if (all.debt > 0 && all.debt > all.paid / 2) why = `Much of your sales is still unpaid: ${money(all.debt)} is owed to you. Collecting it would help your cash.`;
   else why = 'Money received covers your recorded spending right now.';
   return hero('Your business insights', 'Answers, not just charts.', 'Simple answers built from your recorded transactions.') +
   `<section class="panel section"><h3>When do I sell the most?</h3>${bars(WD.map((w, i) => ({ label: w, value: wd[i] })))}
@@ -420,7 +430,7 @@ function insightsView() {
     <div class="tablewrap"><table><thead><tr><th>Product</th><th>Sold</th><th>Sales</th><th>Food cost</th><th>Profit</th></tr></thead><tbody>
     ${prods.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.units}</td><td>${money(p.revenue)}</td><td>${money(p.cost)}</td><td>${money(p.profit)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No sales yet.</td></tr>'}
     </tbody></table></div>
-    <p>${bestProfit ? `${esc(bestProfit.name)} earns the most profit: about ${money(bestProfit.profit)}.` : ''}</p></section>
+    <p>${prods[0] ? `${esc(prods[0].name)} earns the most profit: about ${money(prods[0].profit)}.` : ''}</p></section>
   <section class="panel section"><h3>Where is my money going?</h3>
     ${outs.length ? outs.map(([n, v]) => hBar(n, v, maxOut)).join('') : '<p>No expenses or purchases recorded.</p>'}</section>
   <section class="panel section"><h3>How much should I prepare?</h3>
@@ -443,6 +453,10 @@ function insightsView() {
 }
 
 /* ---------- render ---------- */
+function page() {
+  const p = location.hash.slice(1);
+  return [...PAGES.map(x => x.toLowerCase()), 'records'].includes(p) ? p : 'home';
+}
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
   money: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg>',
@@ -450,37 +464,35 @@ const ICONS = {
   stock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>',
   insights: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'
 };
-function page() {
-  const p = location.hash.slice(1);
-  return PAGES.map(x => x.toLowerCase()).includes(p) ? p : 'home';
-}
 function renderPage() {
   const p = page();
   $('#nav').innerHTML = PAGES.map(x => {
-    const k = x.toLowerCase(), on = p === k;
+    const k = x.toLowerCase(), on = p === k || (p === 'records' && k === 'money');
     return `<a href="#${k}" class="tab ${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}><span class="ico ${k === 'assistant' ? 'mic' : ''}">${ICONS[k]}</span><span>${x}</span></a>`;
   }).join('');
-  const views = { home: homeView, money: moneyView, assistant: assistantView, stock: stockView, insights: insightsView };
+  const views = { home: homeView, money: moneyView, records: recordsView, assistant: assistantView, stock: stockView, insights: insightsView };
   $('#app').innerHTML = views[p]();
 }
 function render() {
+  if (!state) return;
   try { renderPage(); }
   catch (err) {
     console.error(err);
-    $('#app').innerHTML = `<section class="panel section"><div class="eyebrow">Something went wrong</div><h3>This page could not be shown.</h3><p>Your saved records are still on this device. Try another page, or reset the demo data if this keeps happening.</p><div class="actions"><button class="primary" data-go="home">Go to home</button><button class="secondary" id="reset">Reset demo data</button></div></section>`;
+    $('#app').innerHTML = `<section class="panel section"><div class="eyebrow">Something went wrong</div><h3>This page could not be shown.</h3><p>Your saved records are still on the server. Try another page, or reset the demo data if this keeps happening.</p><div class="actions"><button class="primary" data-go="home">Go to home</button><button class="secondary" id="reset">Reset demo data</button></div></section>`;
   }
 }
 function openPage(p) { if (location.hash === '#' + p) render(); else location.hash = p; }
 
-/* ---------- actions: save and edit ---------- */
+/* ---------- actions: money ---------- */
 function saveTx(v) {
   const editId = ui.txf?.edit?.id;
   const x = {
-    id: editId || uid(), type: v.type, name: v.name.trim(), amount: num(v.amount),
+    id: editId || undefined, type: v.type, name: v.name.trim(), amount: num(v.amount),
     method: v.method, date: v.date, customer: (v.customer || '').trim(),
     cost: SALES.includes(v.type) && v.cost !== '' ? num(v.cost) : null
   };
   if (ui.txf?.edit?.qty) x.qty = ui.txf.edit.qty;
+  if (!x.id) x.id = crypto.randomUUID();
   const err = validate(x, editId);
   if (err) return fail('formerror', err);
   state.tx = state.tx.filter(t => t.id !== x.id).concat(x);
@@ -492,9 +504,9 @@ function saveQuick(v) {
   const qty = Math.max(1, Math.round(num(v.qty)) || 1);
   const method = v.method;
   const x = {
-    id: uid(), type: method === 'Credit' ? 'credit' : 'sale', name: p.name, qty,
+    id: crypto.randomUUID(), type: method === 'Credit' ? 'credit' : 'sale', name: p.name, qty,
     amount: v.amount === '' ? r2(p.price * qty) : num(v.amount),
-    cost: r2(recipeCost(p) * qty), method, date: today(),
+    cost: r2(itemCost(p) * qty), method, date: today(),
     customer: method === 'Credit' ? (v.customer || '').trim() : ''
   };
   const err = validate(x);
@@ -506,39 +518,69 @@ function removeTx(id) {
   if (owesError(rest)) return toast('Remove linked repayments first.');
   state.tx = rest; save(); render(); toast('Entry deleted');
 }
+
+/* ---------- actions: stock, batches and products (server does the maths) ---------- */
 function saveStock(v) {
   const old = ui.sf.edit ? state.stock.find(x => x.id === ui.sf.edit) : null;
   const x = {
-    id: old?.id || uid(), name: v.name.trim(), qty: num(v.qty), unit: v.unit.trim(),
-    cost: num(v.cost), level: num(v.level), yield: num(v.yield) || null
+    id: old?.id || crypto.randomUUID(), name: v.name.trim(), unit: v.unit.trim(),
+    onHand: num(v.onHand), fullQty: num(v.fullQty), cost: num(v.cost), estPrice: num(v.estPrice)
   };
+  if (x.fullQty < x.onHand) x.fullQty = x.onHand;
   state.stock = old ? state.stock.map(t => t.id === x.id ? x : t) : state.stock.concat(x);
   ui.sf = null; save(); render(); toast('Ingredient saved');
 }
-function savePurchase(v) {
-  const s = state.stock.find(x => x.id === v.id);
-  const qty = num(v.qty), cost = num(v.cost);
-  if (!s) return;
-  if (!(qty > 0)) return fail('purchaseError', 'Enter a quantity above zero.');
-  s.qty = r2(estLeft(s) + qty); s.level = 100; s.cost = cost;
-  state.tx.push({ id: uid(), type: 'purchase', name: s.name, qty, amount: r2(qty * cost), method: 'Cash', date: v.date });
-  ui.pf = null; save(); render(); toast('Purchase recorded');
+async function savePurchase(v) {
+  try {
+    state = await api('POST', '/api/purchases', { stockId: v.stockId, qty: num(v.qty), cost: num(v.cost), date: v.date });
+    ui.pf = null; render(); toast('Purchase recorded');
+  } catch (e) { fail('purchaseError', e.message); }
 }
 function saveProduct(v) {
-  const price = num(v.price);
+  const price = num(v.price), batchSize = Math.floor(num(v.batchSize));
   if (!(price > 0)) return fail('prodError', 'Enter a selling price above zero.');
-  const recipe = [0, 1, 2].map(i => ({ stockId: v['ing' + i], qty: num(v['qty' + i]) })).filter(r => r.stockId && r.qty > 0);
-  state.products = state.products.concat({ id: uid(), name: v.name.trim(), price, recipe });
+  if (!(batchSize >= 1)) return fail('prodError', 'Enter how many items one batch makes.');
+  const batchIngredients = [0, 1, 2].map(i => ({ stockId: v['ing' + i], qty: num(v['qty' + i]) })).filter(r => r.stockId && r.qty > 0);
+  state.products = state.products.concat({ id: crypto.randomUUID(), name: v.name.trim(), price, batchSize, batchIngredients });
   ui.prodOpen = false; save(); render(); toast('Product saved');
+}
+async function makeBatch(productId, count) {
+  try {
+    state = await api('POST', '/api/batches', { productId, batches: count });
+    const p = state.products.find(x => x.id === productId);
+    return { ok: true, msg: `Recorded ${count} batch${count > 1 ? 'es' : ''} of ${p ? p.name : 'your product'}. Ingredients have been taken off your stock.` };
+  } catch (e) { return { ok: false, msg: e.message }; }
 }
 function adjust(id, d) {
   const s = state.stock.find(x => x.id === id);
   if (!s) return;
-  s.level = Math.min(100, Math.max(0, num(s.level) + d));
+  s.onHand = Math.max(0, r2(num(s.onHand) + num(s.fullQty) * d / 100));
   save(); render();
 }
 
+/* ---------- financial records ---------- */
+async function loadRecords() {
+  ui.rerr = ''; ui.rdata = null; render();
+  const qs = `from=${encodeURIComponent(ui.rfrom)}&to=${encodeURIComponent(ui.rto)}`;
+  try { ui.rdata = await api('GET', '/api/records?' + qs); }
+  catch (e) { ui.rerr = e.message; }
+  render();
+}
+function setPeriod(kind) {
+  const now = today(), thisMonth = monthStart(now);
+  if (kind === 'month') { ui.rfrom = thisMonth; ui.rto = now; }
+  else if (kind === 'last') { const end = addDays(thisMonth, -1); ui.rfrom = monthStart(end); ui.rto = end; }
+  else { ui.rfrom = ''; ui.rto = ''; }
+  loadRecords();
+}
+
 /* ---------- assistant ---------- */
+function batchRequest(text) {
+  const q = text.toLowerCase();
+  if (!/batch/.test(q) || !/made|make|baked|cooked|prepared|done|did/.test(q)) return null;
+  const n = q.match(/(\d+)\s*batch/);
+  return { product: productIn(text), count: n ? Number(n[1]) : 1 };
+}
 function answer(text) {
   if (ui.pending) return 'Please confirm or cancel the pending entry first.';
   const q = text.toLowerCase(), all = totals(state.tx), hasAmount = /r\s*\d/i.test(text);
@@ -561,12 +603,12 @@ function answer(text) {
     return rows.length ? `Customers owe you ${money(all.debt)}: ${rows.map(([k, v]) => `${k || 'Unnamed'} ${money(v)}`).join(', ')}.` : 'No customers owe you money right now.';
   }
   if (/buy|shopping|stock|ingredient|reka|restock/.test(q) && !hasAmount) {
-    const low = state.stock.filter(x => num(x.level) <= LOW);
+    const low = state.stock.filter(isLow);
     return low.length ? `Check these first: ${low.map(x => x.name).join(', ')}. Confirm quantities and prices before shopping.` : 'Nothing is marked low. Check your actual stock before shopping.';
   }
 
   const amt = text.match(/r\s*(\d+(?:[.,]\d{1,2})?)/i);
-  if (!amt) return 'I can record a sale, expense, credit or repayment if you include an amount, e.g. “sale R120 cash”. Otherwise ask about profit, credit, stock or busy days.';
+  if (!amt) return 'I can record a sale, expense, credit or repayment if you include an amount, e.g. “sale R120 cash”. You can also say “I made 2 batches of Standard kota”. Otherwise ask about profit, credit, stock or busy days.';
   const amount = Number(amt[1].replace(',', '.'));
   let type = null;
   if (/repay|paid back|pay back|lefaletse/.test(q)) type = 'repayment';
@@ -588,25 +630,28 @@ function answer(text) {
   else if (type === 'expense') name = text.replace(/r\s*\d+(?:[.,]\d+)?/i, '').replace(/expense|spent|rekile|bought|cash|card|eft/gi, '').trim() || 'Expense';
   else name = 'Repayment';
 
-  const cost = (type === 'sale' || type === 'credit') && product && product.price > 0 ? r2(recipeCost(product) * amount / product.price) : null;
+  const cost = (type === 'sale' || type === 'credit') && product && product.price > 0 ? r2(batchCost(product) / Math.max(1, product.batchSize) * amount / product.price) : null;
   const pending = { type, name: name.slice(0, 100), amount, method: type === 'credit' ? 'Credit' : method, customer, date: today(), cost };
   const err = validate({ ...pending });
   if (err) return err;
   ui.pending = pending;
   return `I found a possible entry. Check it before saving${/\b(cash|card|eft)\b/.test(q) || type === 'credit' ? '' : ' (I assumed cash)'}.`;
 }
-function send(text) {
+async function send(text) {
   text = (text || '').trim();
   if (!text) return;
   ui.chat.push({ role: 'user', text });
-  ui.chat.push({ role: 'assistant', text: answer(text) });
+  const req = batchRequest(text);
+  if (req && !req.product) ui.chat.push({ role: 'assistant', text: 'Which product was the batch? Try “I made 2 batches of Standard kota”.' });
+  else if (req) ui.chat.push({ role: 'assistant', text: (await makeBatch(req.product.id, req.count)).msg });
+  else ui.chat.push({ role: 'assistant', text: answer(text) });
   ui.chat = ui.chat.slice(-30);
   render();
 }
 function confirmPending() {
   const p = ui.pending;
   if (!p) return;
-  const x = { ...p, id: uid() };
+  const x = { ...p, id: crypto.randomUUID() };
   const err = validate(x);
   if (err) return toast(err);
   state.tx.push(x); ui.pending = null; save();
@@ -631,9 +676,9 @@ async function toggleRecording() {
 }
 
 /* ---------- events ---------- */
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b || !state) return;
   const a = b.dataset;
   if ('go' in a) return openPage(a.go);
   if ('add' in a) { ui.txf = { data: {} }; return openPage('money'); }
@@ -654,17 +699,20 @@ document.addEventListener('click', e => {
   if ('padd' in a) { ui.prodOpen = true; return render(); }
   if ('pcancel' in a) { ui.prodOpen = false; return render(); }
   if ('pdel' in a) { if (confirm('Remove this product?')) { state.products = state.products.filter(x => x.id !== a.pdel); save(); render(); } return; }
+  if ('rperiod' in a) return setPeriod(a.rperiod);
+  if ('print' in a) return window.print();
   if ('prompt' in a) return send(a.prompt);
   if ('confirm' in a) return confirmPending();
   if ('reject' in a) { ui.pending = null; ui.chat.push({ role: 'assistant', text: 'Cancelled. No records changed.' }); return render(); }
   if (b.id === 'mic') return toggleRecording();
-  if (b.id === 'reset' && confirm('Reset all demo data saved on this device?')) {
-    state = seed();
+  if (b.id === 'reset' && confirm('Reset all demo data on the server?')) {
+    try { state = await api('POST', '/api/reset'); }
+    catch (err) { return toast(err.message); }
     Object.assign(ui, { txf: null, sf: null, pf: null, prodOpen: false, quick: null, chat: [], pending: null });
-    save(); render(); toast('Demo data reset');
+    render(); toast('Demo data reset');
   }
 });
-document.addEventListener('submit', e => {
+document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, v = Object.fromEntries(new FormData(f));
   if (f.id === 'txform') saveTx(v);
@@ -672,6 +720,13 @@ document.addEventListener('submit', e => {
   else if (f.id === 'stockform') saveStock(v);
   else if (f.id === 'purchaseform') savePurchase(v);
   else if (f.id === 'prodform') saveProduct(v);
+  else if (f.id === 'recform') { ui.rfrom = v.from || ''; ui.rto = v.to || ''; loadRecords(); }
+  else if (f.classList.contains('batchform')) {
+    const r = await makeBatch(f.dataset.pid, Math.max(1, Math.floor(num(v.batches))));
+    ui.batchErr = r.ok ? '' : r.msg;
+    if (r.ok) toast(r.msg);
+    render();
+  }
   else if (f.id === 'chatForm') send(v.message);
 });
 document.addEventListener('input', e => {
@@ -681,5 +736,17 @@ document.addEventListener('input', e => {
     if (rows) rows.innerHTML = table(filtered());
   }
 });
-window.addEventListener('hashchange', render);
-render();
+function onRoute() {
+  if (page() === 'records' && !ui.rdata && !ui.rerr) return loadRecords();
+  render();
+}
+async function init() {
+  try { state = await api('GET', '/api/state'); }
+  catch (e) {
+    $('#app').innerHTML = `<section class="panel section"><h3>Could not reach the IBA server</h3><p>${esc(e.message)} Start the server with “node backend/server.js” and reload this page.</p></section>`;
+    return;
+  }
+  window.addEventListener('hashchange', onRoute);
+  onRoute();
+}
+init();
