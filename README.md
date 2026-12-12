@@ -50,44 +50,60 @@ IBA brings together three capabilities:
 
 The intended users include kota sellers, home bakers, takeaways, street food vendors, caterers and other small food businesses. The interface is intentionally limited to five pages: Home, Money, Assistant, Stock and Insights.
 
-## Run the frontend
+## Run locally
 
-No dependencies or build step are required. From the project directory:
+Requires Node.js 18+ (no npm dependencies).
 
 ```bash
-python -m http.server 8000
+node backend/server.js
 ```
 
-Open http://localhost:8000 in your browser. Use localhost or HTTPS for microphone permissions. The static files can also be deployed to a static hosting provider. A live deployment is not included in this package.
+Open http://localhost:3000 in your browser. Use localhost or HTTPS for microphone permissions.
 
-## What works in this prototype
+### Optional AI setup
 
-- Responsive interface inspired by the supplied Postcard Pages design: pink accents, serif headings, handwritten-style logo, neutral panels and simple forms.
-- Fictional demo data and local browser persistence.
-- Create, edit, delete, search and filter transactions; record credit sales and repayments with balance validation.
-- Financial totals and a seven-day sales chart, outstanding balances and rule-based recommendations.
-- Add, edit and remove ingredients, record approximate stock levels and estimate portion costs.
-- Local rule-based text assistant for simple single-amount sales and expenses, plus profit, credit and stock questions; confirmation required before saving.
-- Browser microphone recording and playback. No audio is uploaded or transcribed.
+Copy `.env.example` to your environment and set keys on the server (never in frontend code):
+
+- `ANTHROPIC_API_KEY` - enables AI financial guidance/chat responses grounded in business data.
+- `GOOGLE_API_KEY` - enables translation and speech-to-text endpoints.
+- `IBA_SPEECH_LANG_ST` - Sesotho speech language code (default `st-ZA`). Verify real Sesotho support/accuracy with your provider before production. Provider error messages (without keys) are shown in the app so you can see why a transcription failed.
+
+Without keys, IBA still runs: sales/expense/stock recording, dashboards, and local rule-based assistant parsing/confirmation flows work.
+
+## AI assistant (implemented)
+
+- **Languages:** English and Sesotho UI language toggle, Sesotho/English/mixed message handling, automatic language detection option.
+- **Voice without a Google key:** the microphone uses the browser's built-in speech recognition (Chrome or Edge). No audio is recorded or uploaded by IBA, but the browser sends the audio to its own speech service. Sesotho in the browser depends on the browser supporting `st-ZA`; otherwise it may fail or use English. Check the words before sending.
+- **Voice with `GOOGLE_API_KEY`:** Browser microphone recording (MediaRecorder; Chrome/Android WebM-Opus, Safari MP4 is not supported by the speech service) -> backend `/api/ai/transcribe` -> transcript is put into the editable message box -> user sends or edits first. In Automatic mode the speech service is asked for English and Sesotho; if Sesotho is rejected it retries English-only and shows a note.
+- **Natural-language records:** `/api/ai/extract` turns a typed or transcribed message into a proposed sale, expense, customer credit/repayment or batch. It never writes. The card shows the proposal; nothing is saved until the owner confirms. Missing details (product, quantity, amount, customer) are asked for instead of guessed.
+- **Questions:** `/api/ai/chat` answers from real IBA data (sales, profit, expenses, debts, stock, busy days). Pricing guidance uses the recorded food cost; if a cost is unknown the answer says so.
+- **Intent/action flow:** with AI understanding on, Claude extracts the intent (English, Sesotho or mixed). The proposal goes through the same validation as the rest of IBA. Local rule-based parsing is the fallback when AI is off. Saving happens only after explicit confirmation through the existing validated transaction endpoints.
+- **Language:** the Language select (Automatic / English / Sesotho) controls typing and voice. Sesotho answers are translated with Google when `GOOGLE_API_KEY` is set; the English original is shown underneath. Google Translation supports Sesotho (`st`). Google Speech-to-Text Sesotho (`st-ZA`) availability depends on region and model; verify it before relying on it.
+- **Financial answers:** deterministic calculations come from existing backend logic (`backend/lib.js`/analysis). AI responses are constrained to provided business data; missing/unknown values are reported as unknown.
+- **Safety:** no frontend API keys, request validation, no silent transaction writes, confirmation before save, no fabricated save success, duplicate-submit protection via request IDs on write endpoints.
+- **Privacy:** audio is sent to backend only when user records for transcription; raw recordings are not stored by IBA server.
+
+## Demo menu (Skhambane)
+
+The demo includes a township takeaway menu: 11 kota (each with lengola, achaar and slap chips plus the fillings) and 8 extras, with the printed prices. Costs and stock are fictional. Each kota is one product (for example "Vienna, cheese & special kota"), so each sale deducts its own ingredients.
+
+- New or reset demo data includes the menu.
+- Existing data: use **Add Skhambane menu (demo)** in the Record section on the Money page. It only adds what is missing and never changes or removes existing items or sales.
+- The printed "Vienna, cheese & special" price was written over (R38 crossed out, R30 written). R30 is used; change it in the Stock page if it is wrong.
 
 ## Financial conventions
 
-Sales revenue includes cash, card, EFT and credit sales. Repayments are not new sales. Estimated profit = sales revenue − recorded food cost − operating expenses. Ingredient purchases are cash outflows, not automatically cost of food sold. Missing food costs make profit estimates incomplete. Recorded money received includes card payments before settlement and fees; net cash movement is not a bank balance. All overview totals cover all recorded dates unless explicitly labelled otherwise.
+Sales revenue includes cash, card, EFT and credit sales. Repayments are not new sales. Estimated profit = sales revenue - recorded food cost - operating expenses. Ingredient purchases are cash outflows, not automatically cost of food sold. Missing food costs make profit estimates incomplete. Recorded money received includes card payments before settlement and fees; net cash movement is not a bank balance.
 
-## Remaining work
+## Tests
 
-- Secure backend, authentication, per-business database and authorisation.
-- Evaluate speech-to-text support for Sesotho and mixed-language recordings, including accuracy for amounts and payment methods.
-- Integrate a multilingual model with validated tool calls, user confirmation and audit history.
-- Connect ingredient purchases, recipe estimates and production records without double counting.
-- Add demand and budget-based purchase recommendations when sufficient reliable data exists.
-- Test with real entrepreneurs using fictional test records, deploy publicly and provide test access.
+```bash
+node --test backend/test/lib.test.js
+node --test backend/test/ai.test.js
+node --test backend/test/server.test.js
+```
 
-The current assistant is a transparent rule-based preview, not a functioning multilingual AI agent. No claim is made that speech recognition or free-tier AI deployment has been validated. Browser storage is not suitable for confidential production financial information. Use fictional customer references only. No real customer or personal data should be entered into the public prototype.
-
-## Success criteria
-
-The intended product should help owners record transactions quickly, understand money received versus sales and profit, recover outstanding credit, and plan ingredient purchases with less guesswork. These outcomes must be evaluated through feedback and testing rather than assumed.
+External-provider transcription/translation/AI tests are mocked for determinism; real Sesotho audio/provider validation requires configured credentials.
 
 ## Project structure
 

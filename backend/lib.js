@@ -121,7 +121,58 @@ function seed() {
   for (const s of stock) {
     if (s.tracking !== 'approx' && target[s.id] == null) { s.onHand = 0; }
   }
+  addDemoMenu(state);
   return state;
+}
+
+/* ---------- Skhambane menu (demo data, fictional costs). Every kota includes lengola, achaar and slap chips. ---------- */
+// [name, unit, demo cost per unit, opening stock]
+const MENU_INGREDIENTS = [
+  ['Lengola (bread roll)', 'pieces', 3.5, 60], ['Achaar (relish)', 'portion', 1.5, 60], ['Slap chips', 'portion', 6, 60],
+  ['Polony', 'pieces', 2.5, 60], ['Cheese', 'pieces', 3, 60], ['Special sauce', 'portion', 1.5, 60],
+  ['Vienna', 'pieces', 3.5, 60], ['Russian', 'pieces', 6, 60], ['Burger patty', 'pieces', 6, 40], ['Eggs', 'pieces', 3, 60]
+];
+// [product name, price, filling ingredients]
+const MENU_KOTA = [
+  ['Polony kota', 16, ['Polony']],
+  ['Polony & cheese kota', 23, ['Polony', 'Cheese']],
+  ['Polony, cheese & special kota', 25, ['Polony', 'Cheese', 'Special sauce']],
+  ['Vienna kota', 27, ['Vienna']],
+  ['Cheese, egg & special kota', 28, ['Cheese', 'Eggs', 'Special sauce']],
+  ['Vienna & cheese kota', 28, ['Vienna', 'Cheese']],
+  ['Vienna, cheese & special kota', 30, ['Vienna', 'Cheese', 'Special sauce']],
+  ['Burger, cheese & egg kota', 35, ['Burger patty', 'Cheese', 'Eggs']],
+  ['Russian & cheese kota', 40, ['Russian', 'Cheese']],
+  ['Burger, cheese & Russian kota', 45, ['Burger patty', 'Cheese', 'Russian']],
+  ['Everything kota', 50, ['Polony', 'Special sauce', 'Cheese', 'Eggs', 'Vienna', 'Russian', 'Burger patty']]
+];
+// Extras sold on their own: [product name, price, ingredient]
+const MENU_EXTRAS = [
+  ['Extra special', 3, 'Special sauce'], ['Extra polony', 2, 'Polony'], ['Extra cheese', 5, 'Cheese'], ['Extra egg', 5, 'Eggs'],
+  ['Extra vienna', 15, 'Vienna'], ['Extra russian', 20, 'Russian'], ['Extra burger', 15, 'Burger patty'], ['Extra lengola', 1, 'Lengola (bread roll)']
+];
+// Adds only what is missing. Existing ingredients, products and history are never changed or removed.
+function addDemoMenu(state) {
+  const added = { ingredients: 0, products: 0 };
+  const find = name => state.stock.find(s => s.name.toLowerCase() === name.toLowerCase());
+  for (const [name, unit, cost, onHand] of MENU_INGREDIENTS) {
+    if (find(name)) continue;
+    createIngredient(state, { name, category: 'Demo menu', tracking: 'exact', unit, onHand, totalCost: r2(onHand * cost) });
+    added.ingredients++;
+  }
+  const row = name => { const ing = find(name); if (!ing) throw new HttpError(422, name + ' is missing from the stock list.'); return { stockId: ing.id, qty: 1, unit: ing.unit }; };
+  const exists = name => state.products.some(p => !p.archived && p.name.toLowerCase() === name.toLowerCase());
+  for (const [name, price, fillings] of MENU_KOTA) {
+    if (exists(name)) continue;
+    createProduct(state, { name, price, prep: 'made', batchIngredients: [row('Lengola (bread roll)'), row('Achaar (relish)'), row('Slap chips'), ...fillings.map(row)] });
+    added.products++;
+  }
+  for (const [name, price, filling] of MENU_EXTRAS) {
+    if (exists(name)) continue;
+    createProduct(state, { name, price, prep: 'made', batchIngredients: [row(filling)] });
+    added.products++;
+  }
+  return added;
 }
 
 /* ---------- migration from the v2 format (onHand/fullQty/level/recipe) ---------- */
@@ -659,5 +710,5 @@ module.exports = {
   recipeCost, perItemCost, seed, normalize, migrate,
   receive, checkShortages, consumeRecipe, recordSale, ingredientInput, createIngredient, updateIngredient, deleteIngredient,
   purchase, stockCheck, batch, productInput, createProduct, updateProduct, deleteProduct,
-  addEntry, deleteTransaction, updateTransaction, owesError, shopping, records, toCSV, balances
+  addDemoMenu, addEntry, deleteTransaction, updateTransaction, owesError, shopping, records, toCSV, balances
 };

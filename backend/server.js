@@ -96,6 +96,11 @@ async function api(req, res, url) {
   // AI features (read-only: they never change records; record changes still go through the operations above)
   if (req.method === 'GET' && pathname === '/api/ai/status') return send(res, 200, AI.status());
   if (req.method === 'GET' && pathname === '/api/analysis') return send(res, 200, analysis.buildContext(state));
+  if (req.method === 'POST' && pathname === '/api/ai/extract') {
+    // Understands a message as a proposed record. Read-only: the owner must confirm before anything is saved.
+    const body = await readBody(req);
+    return send(res, 200, await AI.extract({ message: body.message, date: body.date }, state));
+  }
   if (req.method === 'POST' && pathname === '/api/ai/chat') {
     const body = await readBody(req);
     return send(res, 200, await AI.chat(body, state));
@@ -108,7 +113,7 @@ async function api(req, res, url) {
   }
   if (req.method === 'POST' && pathname === '/api/ai/transcribe') {
     const body = await readBody(req);
-    return send(res, 200, { text: await AI.transcribe(body.audio, body.mime, body.lang) });
+    return send(res, 200, await AI.transcribe(body.audio, body.mime, body.lang));
   }
 
   if (req.method === 'GET' && pathname === '/api/records') {
@@ -176,6 +181,10 @@ async function api(req, res, url) {
   if (req.method === 'POST' && pathname === '/api/ingredients') {
     const body = await readBody(req);
     return sendChange(res, change(reqId(body), d => L.createIngredient(d, body)));
+  }
+  if (req.method === 'POST' && pathname === '/api/demo-menu') {
+    const body = await readBody(req);
+    return sendChange(res, change(reqId(body), d => L.addDemoMenu(d)));
   }
   if (req.method === 'POST' && pathname === '/api/products') {
     const body = await readBody(req);

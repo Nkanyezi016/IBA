@@ -32,11 +32,15 @@ function productSummary(state) {
   }
   return Object.values(m).map(p => {
     const profit = p.costKnown ? L.r2(p.sales - p.foodCost) : null;
+    const perItem = p.costKnown && p.units > 0 ? L.r2(p.foodCost / p.units) : null;
     return {
       name: p.name, units: p.units, sales: L.r2(p.sales),
       foodCost: p.costKnown ? L.r2(p.foodCost) : null,
+      foodCostPerItem: perItem,
       estimatedGrossProfit: profit,
-      marginPercent: profit != null && p.sales > 0 ? Math.round(profit / p.sales * 100) : null
+      marginPercent: profit != null && p.sales > 0 ? Math.round(profit / p.sales * 100) : null,
+      // Pricing guide: the price that would give a 40% gross margin on the recorded food cost per item.
+      priceForFortyPercentMargin: perItem != null ? L.r2(perItem / 0.6) : null
     };
   }).sort((a, b) => (b.sales - a.sales));
 }

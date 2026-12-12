@@ -1,0 +1,12 @@
+{
+  "name": "iba",
+  "version": "0.9.0",
+  "private": true,
+  "description": "IBA - Intelligent Business Assistant for small food businesses",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "test": "node --test backend/test/lib.test.js backend/test/ai.test.js backend/test/server.test.js"
+  },
+  "engines": { "node": ">=18" }
+}
