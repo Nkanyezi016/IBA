@@ -5,7 +5,71 @@
  
 **Developer:** Nkanyezi Happy-Angel Mtimkulu
 
-**Status:** Functional frontend prototype; backend and multilingual AI integration planned.
+**Status:** Working prototype: five-page app, Node.js backend, and an AI assistant that needs API keys (see below).
+
+## Run locally
+
+### What you need
+
+- **Node.js 18 or newer** (download from nodejs.org, LTS version). Check with `node --version`.
+- No npm packages to install. IBA uses only the built-in Node.js libraries.
+- A browser: **Chrome or Edge** recommended (voice input works best there).
+
+### Start the app
+
+1. Download or unzip the project and open a terminal in the `IBA` folder (the one that contains `backend` and `frontend`).
+2. Start the server:
+
+   ```bash
+   node backend/server.js
+   ```
+
+   You should see `IBA running at http://localhost:3000`.
+3. Open **http://localhost:3000** in your browser.
+4. To stop the server, press `Ctrl + C` in the terminal.
+
+To use a different port, set `PORT` first, for example `PORT=8080 node backend/server.js` (Windows PowerShell: `$env:PORT=8080; node backend/server.js`).
+
+The first run creates the demo data file at `backend/data/iba.json`. Your records stay on this computer. Use **Reset demo** in the footer to restore the demo; IBA keeps a backup of the old data first.
+
+### Run the tests
+
+```bash
+npm test
+```
+
+All tests should pass. This uses Node's built-in test runner and needs no internet or API keys.
+
+### Turn on the AI features (optional)
+
+Without keys, IBA still records sales, expenses, credit and stock, shows the dashboards, and answers a few simple questions with built-in rules.
+
+To turn on the AI, set these **on the server** (never in the frontend files, and never commit them to git):
+
+| Variable | What it enables |
+|---|---|
+| `ANTHROPIC_API_KEY` | Smart understanding of typed and spoken messages, and answers and advice from your records. |
+| `IBA_AI_MODEL` | Claude model name, default `claude-sonnet-5-5`. |
+| `GOOGLE_API_KEY` | Server speech-to-text and Sesotho/English translation (Google Cloud, needs billing enabled). |
+| `IBA_SPEECH_LANG_ST` | Sesotho speech code, default `st-ZA`. Google's Sesotho support varies by region and model. |
+
+`.env.example` lists these. The server reads variables from its environment; it does not read `.env` by itself. Set them before starting:
+
+- **macOS / Linux:** `export ANTHROPIC_API_KEY="your-key"` then `node backend/server.js`
+- **Windows PowerShell:** `$env:ANTHROPIC_API_KEY="your-key"` then `node backend/server.js`
+- **Keep them in a file:** on Node 20.6 or newer, run `node --env-file=.env backend/server.js` after copying `.env.example` to `.env`.
+
+Check what is on: open **http://localhost:3000/api/ai/status** in your browser. `advice` and `understand` show whether Claude is set up; `transcribe` shows the server voice service.
+
+Without `GOOGLE_API_KEY`, the microphone uses your browser's built-in speech recognition (Chrome or Edge). IBA does not record or store audio in that case, but the browser sends the speech to its own service.
+
+### Troubleshooting
+
+- **Port already in use:** another program is using port 3000. Stop it or use `PORT=8080`.
+- **Microphone does not work:** open the app at `http://localhost:3000` (not an IP address), or use HTTPS, and allow microphone access.
+- **Assistant gives the same answer to every question:** the Claude key is not set, so only simple built-in rules run. Set `ANTHROPIC_API_KEY`, restart the server, and check `/api/ai/status`.
+- **Voice says it is not set up:** set `GOOGLE_API_KEY`, or use Chrome/Edge for browser speech recognition.
+- **Smart service unavailable:** the message after it shows the provider's reason (the key is never shown).
 
 ## Overview
 
@@ -50,26 +114,6 @@ IBA brings together three capabilities:
 
 The intended users include kota sellers, home bakers, takeaways, street food vendors, caterers and other small food businesses. The interface is intentionally limited to five pages: Home, Money, Assistant, Stock and Insights.
 
-## Run locally
-
-Requires Node.js 18+ (no npm dependencies).
-
-```bash
-node backend/server.js
-```
-
-Open http://localhost:3000 in your browser. Use localhost or HTTPS for microphone permissions.
-
-### Optional AI setup
-
-Copy `.env.example` to your environment and set keys on the server (never in frontend code):
-
-- `ANTHROPIC_API_KEY` - enables AI financial guidance/chat responses grounded in business data.
-- `GOOGLE_API_KEY` - enables translation and speech-to-text endpoints.
-- `IBA_SPEECH_LANG_ST` - Sesotho speech language code (default `st-ZA`). Verify real Sesotho support/accuracy with your provider before production. Provider error messages (without keys) are shown in the app so you can see why a transcription failed.
-
-Without keys, IBA still runs: sales/expense/stock recording, dashboards, and local rule-based assistant parsing/confirmation flows work.
-
 ## AI assistant (implemented)
 
 - **Languages:** English and Sesotho UI language toggle, Sesotho/English/mixed message handling, automatic language detection option.
@@ -77,7 +121,7 @@ Without keys, IBA still runs: sales/expense/stock recording, dashboards, and loc
 - **Voice with `GOOGLE_API_KEY`:** Browser microphone recording (MediaRecorder; Chrome/Android WebM-Opus, Safari MP4 is not supported by the speech service) -> backend `/api/ai/transcribe` -> transcript is put into the editable message box -> user sends or edits first. In Automatic mode the speech service is asked for English and Sesotho; if Sesotho is rejected it retries English-only and shows a note.
 - **Natural-language records:** `/api/ai/extract` turns a typed or transcribed message into a proposed sale, expense, customer credit/repayment or batch. It never writes. The card shows the proposal; nothing is saved until the owner confirms. Missing details (product, quantity, amount, customer) are asked for instead of guessed.
 - **Questions:** `/api/ai/chat` answers from real IBA data (sales, profit, expenses, debts, stock, busy days). Pricing guidance uses the recorded food cost; if a cost is unknown the answer says so.
-- **Intent/action flow:** with AI understanding on, Claude extracts the intent (English, Sesotho or mixed). The proposal goes through the same validation as the rest of IBA. Local rule-based parsing is the fallback when AI is off. Saving happens only after explicit confirmation through the existing validated transaction endpoints.
+- **Intent/action flow:** with AI understanding on, Claude extracts the intent (English, Sesotho or mixed). The proposal goes through the same validation as the rest of IBA. Built-in rules are the fallback when AI is off; they only understand simple questions. Saving happens only after explicit confirmation through the existing validated transaction endpoints.
 - **Language:** the Language select (Automatic / English / Sesotho) controls typing and voice. Sesotho answers are translated with Google when `GOOGLE_API_KEY` is set; the English original is shown underneath. Google Translation supports Sesotho (`st`). Google Speech-to-Text Sesotho (`st-ZA`) availability depends on region and model; verify it before relying on it.
 - **Financial answers:** deterministic calculations come from existing backend logic (`backend/lib.js`/analysis). AI responses are constrained to provided business data; missing/unknown values are reported as unknown.
 - **Safety:** no frontend API keys, request validation, no silent transaction writes, confirmation before save, no fabricated save success, duplicate-submit protection via request IDs on write endpoints.
@@ -98,21 +142,30 @@ Sales revenue includes cash, card, EFT and credit sales. Repayments are not new 
 ## Tests
 
 ```bash
-node --test backend/test/lib.test.js
-node --test backend/test/ai.test.js
-node --test backend/test/server.test.js
+npm test
 ```
 
-External-provider transcription/translation/AI tests are mocked for determinism; real Sesotho audio/provider validation requires configured credentials.
+The tests cover the domain rules (`lib.test.js`), the AI helpers (`ai.test.js`, with mocked Claude, Google and speech services so they need no keys) and the HTTP server (`server.test.js`). Real Sesotho speech and live provider answers need your own keys and should be checked with real recordings.
 
 ## Project structure
 
 ```text
 IBA/
-  index.html  — application shell
-  style.css   — responsive visual design
-  app.js      — frontend state, views, calculations and interactions
-  README.md   — problem research, scope and setup
+  package.json       — start and test scripts
+  .env.example       — environment variables (copy to .env, never commit real keys)
+  backend/
+    server.js        — HTTP server and routes under /api
+    lib.js           — records, stock, costs, demo data (validation and rules)
+    analysis.js      — insights and per-product figures
+    ai.js            — Claude, Google translation and speech (keys read from the environment)
+    data/            — your data file (created on first run; not for git)
+    test/            — automated tests
+  frontend/
+    index.html       — application shell
+    style.css        — responsive visual design
+    app.js           — screens, interactions and the assistant
+    README.md        — frontend notes
+  README.md          — this file: setup, research, scope
 ```
 
-The prototype uses plain HTML, CSS and JavaScript to minimise setup and make future backend integration straightforward. The original design reference informed the styling; no travel-journal functionality is reused.
+The app is plain HTML, CSS and JavaScript on the frontend and Node.js with no npm dependencies on the backend.
