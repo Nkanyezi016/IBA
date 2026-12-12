@@ -11,11 +11,15 @@ process.env.IBA_DATA = dir;
 process.env.PORT = '0';
 const { server, load } = require('../server');
 
-let base;
+// Every route needs a sign-in now, so the tests open a demo business first and send its cookie with each request.
+let base, cookie = '';
+const fetch = (url, opts = {}) => globalThis.fetch(url, { ...opts, headers: { ...opts.headers, cookie } });
 test.before(async () => {
   await load();
   await new Promise(r => server.listen(0, r));
   base = `http://localhost:${server.address().port}`;
+  const res = await globalThis.fetch(base + '/api/demo', { method: 'POST' });
+  cookie = res.headers.get('set-cookie').split(';')[0];
 });
 test.after(() => new Promise(r => server.close(r)));
 

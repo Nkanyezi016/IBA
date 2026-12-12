@@ -149,7 +149,7 @@ test('chat in Sesotho sends the words as typed and translates only the answer', 
   assert.deepEqual([t[0].body.source, t[0].body.target], ['en', 'st']);
 });
 
-test('chat in Sesotho without the translation key answers in English with a note', async () => {
+test('chat in Sesotho without the translation key asks Claude for Sesotho and says it was not checked', async () => {
   const { fetch } = fakeFetch({ 'anthropic': () => jsonRes(200, { content: [{ type: 'text', text: 'Stock is fine.' }] }) });
   const out = await AI.chat({ message: 'Polokelo e joang?', lang: 'st' }, sampleState(), { env: { ANTHROPIC_API_KEY: 'x' }, fetch });
   assert.equal(out.reply, 'Stock is fine.');
@@ -166,7 +166,7 @@ test('transcribe: Sesotho is sent as WEBM_OPUS with the Sesotho code and returns
   assert.equal(r.detected, 'st-ZA');
   assert.equal(calls[0].body.config.encoding, 'WEBM_OPUS');
   assert.equal(calls[0].body.config.languageCode, 'st-ZA');
-  assert.equal(calls[0].body.config.model, undefined, 'no model is forced (Sesotho does not accept the English model)');
+  assert.equal(calls[0].body.config.model, 'latest_long', 'Google lists st-ZA only for its latest models');
   assert.equal(calls[0].headers['X-goog-api-key'], 'test-google');
 });
 
