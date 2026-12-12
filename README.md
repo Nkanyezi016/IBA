@@ -9,6 +9,9 @@ IBA is a financial assistant for small food businesses in South African township
 
 **Status:** working MVP. All automated tests pass. Live answers from Claude and real Sesotho speech have not been tested yet, because that needs keys and recordings ([checks to do by hand](docs/MANUAL_CHECKS.md)). The Sesotho text is a first draft that a fluent speaker must review ([how to review](docs/SESOTHO_REVIEW.md)).
 
+## Live link to app
+https://iba-production-d0f3f315.up.railway.app/
+
 ## Start IBA
 
 You need **Node.js 22.13 or newer** (24 LTS is best) and a browser. Check with `node --version`. There are no packages to install.
