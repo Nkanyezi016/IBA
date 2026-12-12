@@ -141,3 +141,26 @@ test('the language of a message is recognised, and the owner’s choice wins', (
   assert.equal(A.replyLanguage('st', 'How much did I sell?', 'en'), 'st'); assert.equal(A.replyLanguage('auto', 'R50', 'st'), 'st');
   assert.equal(N.detectLanguage('R50'), null);
 });
+test('each kind of question gets its own answer, not always the sales figure (B47)', () => {
+  const topics = { grow: ['What can I do different to grow my business?', 'How can I make more money?', 'Give me advice', 'Nka hodisa kgwebo ya ka jwang?'], soldItems: ['ke rekisitse eng kajeno', 'What did I sell today?', 'How many kotas did I sell yesterday?'], customers: ['How do I attract more customers?'],
+    overview: ['How is my business doing?'], worstProduct: ['Which product should I stop selling?'], quietDay: ['What should I do about slow days?'], waste: ['How do I reduce waste?'], whySales: ['Why are my sales low?'], cash: ['How much cash do I have?'],
+    stockLevel: ['How much flour do I have?'], newProduct: ['Should I sell drinks?'], sales: ['How much did I sell today?', 'Ke rekisitse bokae kajeno?'], profit: ['How much profit did I make today?'], make: ['Should I make more food tomorrow?'], greeting: ['Hello'], thanks: ['Thank you'] };
+  const texts = new Map();
+  for (const [topic, list] of Object.entries(topics)) for (const q of list) {
+    const r = local(q); assert.equal(r.topic, topic, q); assert.ok(!/undefined|NaN|null|\{\w+\}|\[object/.test(r.text), r.text);
+    const other = texts.get(r.text); assert.ok(!other || other === topic, `${q} gives the same answer as ${other}`); texts.set(r.text, topic);
+  }
+  for (const q of ['What is the weather?', 'Does my business need a name?', 'Who won the match?']) assert.equal(local(q).kind, 'unknown', q);
+});
+test('what was sold is listed with the real numbers, in the language of the question', () => {
+  const sold = s.tx.filter(t => t.date === now && L.SALES.includes(t.type)), kota = L.sumMoney(sold.filter(t => t.name === 'Standard kota').map(t => t.amount));
+  const r = local('ke rekisitse eng kajeno');
+  assert.equal(r.lang, 'st'); assert.ok(r.text.includes(L.fmtR(L.sumMoney(sold.map(t => t.amount))))); assert.ok(r.text.includes(`Standard kota: ${L.fmtR(kota)}`), r.text);
+});
+test('"And yesterday?" and "What else?" carry on, and every new topic works without records', () => {
+  const next = (message, last) => A.localReply({ message, lang: 'auto', fallback: 'en', last }, s, now);
+  assert.equal(next('And yesterday?', 'soldItems').topic, 'soldItems'); assert.equal(next('And yesterday?').kind, 'unknown');
+  assert.notEqual(next('What else?', 'grow').text, next('Give me advice').text); assert.notEqual(next('What else?', 'growMore').text, next('What else?', 'grow').text);
+  const V = require('../../shared/advisor');
+  for (const topic of V.TOPICS) for (const lang of ['en', 'st']) assert.ok(!/undefined|NaN|\{\w+\}/.test(V.render(V.reply({ topic, products: [] }, L.emptyState(), now), lang)), topic);
+});

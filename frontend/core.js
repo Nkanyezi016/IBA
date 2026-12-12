@@ -43,7 +43,7 @@ const freshUi = () => ({
   filter: 'all', search: '', quick: null, txf: null, rfrom: '', rto: '', scrollTo: null, msg: null, busy: false,
   stockTab: 'ingredients', stockForm: null, purchase: null, check: null, prodForm: null, batchOpen: null, sfilter: 'all', ssearch: '', hfilter: 'all', history: null,
   shop: { when: 'tomorrow', day: '', budget: '', targets: {}, buys: {} },
-  chat: [], pending: null, clarify: null, thinking: false, chatKey: 0, draft: '', alternatives: null, voiceNote: '', ai: null, auth: 'login'
+  chat: [], lastTopic: null, pending: null, clarify: null, thinking: false, chatKey: 0, draft: '', alternatives: null, voiceNote: '', ai: null, auth: 'login'
 });
 let ui = freshUi();
 ui.chatLang = ['en', 'st'].includes(readLocal('iba.chatLang')) ? readLocal('iba.chatLang') : 'auto';

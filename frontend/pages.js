@@ -5,11 +5,15 @@
 // Newest day first; on the same day, the entry that was added last comes first.
 const newestFirst = list => list.map((x, i) => [x, i]).sort((a, b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(e => e[0]);
 const waitingIds = () => new Set(Store.waiting.map(o => o.opId));
-function txTable(rows) {
+// With dayHeading, the entries are divided by date under a heading for each day, and the date column is left out.
+function txTable(rows, dayHeading) {
   const waits = waitingIds();
-  return table([tr('Entry'), tr('Type'), tr('Payment'), tr('Date'), tr('Amount'), tr('Actions')], rows.map(x => {
+  let day = null;
+  return table([tr('Entry'), tr('Type'), tr('Payment'), ...(dayHeading ? [] : [tr('Date')]), tr('Amount'), tr('Actions')], rows.map(x => {
+    const heading = dayHeading && x.date !== day ? `<tr class="day"><th colspan="5" scope="colgroup">${dayHeading(x.date)}</th></tr>` : '';
+    day = x.date;
     const here = waits.has(x.id) || waits.has(String(x.id).split('.')[0]); // not on the server yet, so it cannot be changed yet
-    return `<tr><td><b>${esc(x.qty ? x.qty + ' × ' : '')}${esc(entryName(x))}</b>${x.customer ? `<br><small>${esc(x.customer)}</small>` : ''}${x.incomplete ? `<br><small class="danger">${tr('Some amounts are missing')}</small>` : ''}</td><td><span class="tag ${x.type === 'credit' ? 'pink' : ''}">${tr(TYPE_NAMES[x.type])}</span></td><td>${tr(METHOD_NAMES[x.method])}</td><td>${esc(x.date)}</td><td>${money(x.amount)}</td><td>${here ? `<span class="tag">${tr('Waiting to sync')}</span>` : `<button class="link" data-edit="${esc(x.id)}" aria-label="${tr('Edit')} ${esc(entryName(x))}">${tr('Edit')}</button> <button class="link" data-del="${esc(x.id)}" aria-label="${tr('Delete')} ${esc(entryName(x))}">${tr('Delete')}</button>`}</td></tr>`;
+    return `${heading}<tr><td><b>${esc(x.qty ? x.qty + ' × ' : '')}${esc(entryName(x))}</b>${x.customer ? `<br><small>${esc(x.customer)}</small>` : ''}${x.incomplete ? `<br><small class="danger">${tr('Some amounts are missing')}</small>` : ''}</td><td><span class="tag ${x.type === 'credit' ? 'pink' : ''}">${tr(TYPE_NAMES[x.type])}</span></td><td>${tr(METHOD_NAMES[x.method])}</td>${dayHeading ? '' : `<td>${esc(x.date)}</td>`}<td>${money(x.amount)}</td><td>${here ? `<span class="tag">${tr('Waiting to sync')}</span>` : `<button class="link" data-edit="${esc(x.id)}" aria-label="${tr('Edit')} ${esc(entryName(x))}">${tr('Edit')}</button> <button class="link" data-del="${esc(x.id)}" aria-label="${tr('Delete')} ${esc(entryName(x))}">${tr('Delete')}</button>`}</td></tr>`;
   }), tr('No transactions yet.'), tr('Transactions'));
 }
 // Names that IBA filled in itself can be translated; names the owner typed are shown as they are.
@@ -79,6 +83,17 @@ const filtered = () => newestFirst(state.tx.filter(x => (ui.filter === 'all' || 
 const customerNames = () => `<datalist id="customers">${[...new Set(state.tx.map(t => t.customer).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>`;
 const methodOptions = (list, chosen) => list.map(m => option(m, T(METHOD_NAMES[m]), chosen)).join('');
 const MORE_ROWS = 20;
+// The history, divided by date. The last day that fits is always shown in full.
+function historyRows(rows) {
+  const show = ui.allRows || rows.length <= MORE_ROWS ? rows : rows.filter(x => x.date >= rows[MORE_ROWS - 1].date), now = today();
+  const heading = d => {
+    const list = rows.filter(x => x.date === d), t = D.totals(list), sum = types => D.sumMoney(list.filter(x => types.includes(x.type)).map(x => x.amount)), spent = sum(['expense', 'purchase']), repaid = sum(['repayment']);
+    const name = d === now ? `${T('Today')} · ` : d === addDays(now, -1) ? `${T('Yesterday')} · ` : '', year = d.slice(0, 4) === now.slice(0, 4) ? '' : ' ' + d.slice(0, 4);
+    const sums = [t.sales > 0 && T('Sales {amount}', { amount: money(t.sales) }), spent > 0 && T('Spent {amount}', { amount: money(spent) }), repaid > 0 && T('Repaid {amount}', { amount: money(repaid) })].filter(Boolean).join(' · ');
+    return `<span><b>${esc(name + longDate(d) + year)}</b><small>${esc(sums)}</small></span>`;
+  };
+  return txTable(show, heading) + (show.length < rows.length ? `<div class="actions"><button class="secondary" data-allrows="1">${tr('Show all {n} entries', { n: rows.length })}</button></div>` : '');
+}
 
 function quickForm() {
   const p = state.products.find(x => x.id === ui.quick.id && !x.archived);
@@ -126,7 +141,7 @@ function txForm() {
 }
 const typeNote = type => ({ debt: tr('Money a customer already owed you before you used IBA. It is not counted as a sale.'), repayment: tr('A repayment is money received for an earlier credit sale. It is not a new sale.'), credit: tr('The sale counts now. The money counts when the customer pays.'), expense: tr('For ingredients you cook with, use “Record purchase” in Stock, so your food costs stay right.') }[type] || '');
 function moneyView() {
-  const t = D.totals(state.tx), owed = D.sumMoney(D.balances(state.tx).map(b => b.balance)), rows = filtered(), show = ui.allRows ? rows : rows.slice(0, MORE_ROWS);
+  const t = D.totals(state.tx), owed = D.sumMoney(D.balances(state.tx).map(b => b.balance)), rows = filtered();
   return hero(tr('Your money'), tr('Know where every rand goes.'), tr('Record a sale in seconds, then track expenses, payments and customer credit.'), `<div class="actions"><button class="secondary" data-go="records">${tr('Financial records')} →</button></div>`) +
   `<div class="grid section">${metric(tr('Sales'), money(t.sales), tr('All recorded sales'))}${metric(tr('Money received'), money(t.moneyReceived), tr('Cash, card and EFT'))}${metric(tr('Estimated profit'), money(t.estimatedProfit), t.costKnown ? tr('After food costs and expenses') : tr('Some food costs not known'))}${metric(tr('Outstanding credit'), money(owed), tr('Still to collect'), true)}</div>
   <section class="panel section" id="quicksale"><div class="sectionhead"><h3>${tr('Record')}</h3><span class="muted">${tr('Quick sale or a new record')}</span></div>
@@ -135,7 +150,7 @@ function moneyView() {
   <div class="grid two section"><div class="panel"><h3>${tr('Credit book')}</h3>${creditRows()}</div>${profitPanel(t)}</div>
   <section class="panel section"><div class="sectionhead"><h3>${tr('Transaction history')}</h3><input id="search" type="search" aria-label="${tr('Search records')}" placeholder="${tr('Search records')}" value="${esc(ui.search)}" style="max-width:240px"></div>
     <div class="actions toolbar">${['all', ...D.TX_TYPES].map(k => `<button class="pill ${ui.filter === k ? 'active' : ''}" aria-pressed="${ui.filter === k}" data-filter="${k}">${k === 'all' ? tr('All') : tr(TYPE_NAMES[k])}</button>`).join('')}</div>
-    <div id="rows">${txTable(show)}</div>${rows.length > show.length ? `<div class="actions"><button class="secondary" data-allrows="1">${tr('Show all {n} entries', { n: rows.length })}</button></div>` : ''}</section>`;
+    <div id="rows">${historyRows(rows)}</div></section>`;
 }
 
 /* ---------- Financial records ---------- */

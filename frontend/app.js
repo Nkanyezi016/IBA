@@ -211,7 +211,7 @@ async function sendChat(text, shown) {
   if (!text || ui.thinking) return;
   if (ui.pending) return toast(T('Please confirm or cancel the entry above first.'));
   const partial = ui.clarify ? ui.clarify.partial : null, history = ui.chat.slice(-6).map(m => ({ role: m.role, text: m.english || m.text }));
-  const ask = { message: text, lang: ui.chatLang, fallback: lang, partial };
+  const ask = { message: text, lang: ui.chatLang, fallback: lang, partial, last: ui.lastTopic };
   addChat({ role: 'user', text: shown || text });
   clearChatBox(); ui.clarify = null; ui.thinking = true; render();
   const local = () => IBAAssistant.localReply(ask, state);
@@ -226,6 +226,8 @@ async function sendChat(text, shown) {
   }
   if (r.engine === 'claude' && ui.ai) ui.ai.health.claude = { state: 'working', reason: null };
   if (r.fallback) { r.by = `${T('Simple answer from your records.')} ${I.message(lang, r.fallback.message)}`; loadAiStatus(); }
+  if (r.kind === 'unknown' && !r.by && ui.ai && ui.ai.health.claude.state === 'off') r.by = T('Smart answers are off, so IBA only understands common questions.');
+  ui.lastTopic = r.topic || null;
   ui.thinking = false;
   addChat({ role: 'assistant', text: r.text, lang: r.lang, english: r.english, unverified: r.unverified, note: r.note ? I.message(lang, r.note) : '', by: r.by });
   if (r.kind === 'proposal') ui.pending = { key: newId(), items: r.items };
@@ -369,7 +371,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.id === 'search') { ui.search = el.value; $('#rows').innerHTML = txTable(filtered().slice(0, ui.allRows ? undefined : MORE_ROWS)); }
+  if (el.id === 'search') { ui.search = el.value; $('#rows').innerHTML = historyRows(filtered()); }
   else if (el.id === 'ssearch') { ui.ssearch = el.value; render(); }
   else if (el.id === 'chatInput') ui.draft = el.value;
   else if (el.dataset.item && el.tagName === 'INPUT') editItem(el);

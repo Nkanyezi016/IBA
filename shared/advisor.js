@@ -13,7 +13,8 @@ const MISSING_COST = n => ['{n} sale(s) have no known food cost, so full profit 
 const NOT_BANK = ['This is money movement from your records, not your bank or cash balance.', {}];
 
 // sections: see (what the records show), why, act (what to do), missing
-const answer = (topic, s) => ({ topic, see: s.see || [], why: s.why || [], act: s.act || [], missing: s.missing || [] });
+// list: shown one per line, numbered when the order matters.
+const answer = (topic, s) => ({ topic, see: s.see || [], list: s.list || [], numbered: !!s.numbered, why: s.why || [], act: s.act || [], missing: s.missing || [] });
 const nothingYet = topic => answer(topic, { see: [['There are no sales in your records yet, so I cannot answer that.', {}]], act: [['Record your sales for a few days, then ask me again.', {}]] });
 
 const hasSales = state => state.tx.some(t => D.SALES.includes(t.type));
@@ -97,6 +98,12 @@ const TOPICS = {
     });
   },
   expenses(state, q, now) {
+    // "What did I spend today?" names a period, so it gets the list for that period. Otherwise the last week is compared with the week before.
+    if (q.period && q.period.key) {
+      const p = q.period, list = A.outflows(state, p.from, p.to);
+      if (!list.length) return answer('expenses', { see: [['No spending is recorded for {when}.', when(p)]], act: [['Record what you spend, even small amounts, so I can find where the money goes.', {}]] });
+      return answer('expenses', { see: [['You spent {total} {when}.', { ...when(p), total: R(D.sumMoney(list.map(x => x.amount))) }]], list: list.slice(0, 8).map(x => ['{name}: {amount}', { name: x.name, amount: R(x.amount) }]) });
+    }
     const a = A.outflows(state, D.addDays(now, -6), now), b = A.outflows(state, D.addDays(now, -13), D.addDays(now, -7));
     const ta = D.sumMoney(a.map(x => x.amount)), tb = D.sumMoney(b.map(x => x.amount));
     if (!a.length && !b.length) return answer('expenses', { see: [['No expenses or ingredient purchases are recorded in the last two weeks.', {}]], act: [['Record what you spend, even small amounts, so I can find where the money goes.', {}]] });
@@ -243,6 +250,130 @@ const TOPICS = {
       act: [t < 0 ? ['Think about what changed: days you were closed, items that ran out, or the weather.', {}] : ['Keep doing what works, and make sure you have stock for your busy days.', {}]]
     });
   },
+  soldItems(state, q, now) {
+    const p = period(q, 'today', now), only = new Set((q.products || []).map(x => x.id)), names = (q.products || []).slice(0, 3).map(x => x.name).join(', ');
+    const all = A.productSummary(state, p.from, p.to), list = only.size ? all.filter(x => only.has(x.productId)) : all;
+    if (!list.length) {
+      const last = state.tx.filter(t => D.SALES.includes(t.type) && (!only.size || only.has(t.productId))).map(t => t.date).sort().pop();
+      return answer('soldItems', { see: [only.size ? ['No sales of {name} are recorded for {when}.', { ...when(p), name: names }] : ['No sales are recorded for {when}.', when(p)], ...(last ? [['The last recorded sale was on {date}.', { date: last }]] : [])], act: last ? [] : [['If you did sell, record it now so your figures are right.', {}]] });
+    }
+    const top = [...list].sort((a, b) => b.units - a.units)[0];
+    return answer('soldItems', {
+      see: [['You sold {units} item(s) for {sales} {when}.', { ...when(p), units: D.r2(list.reduce((n, x) => n + x.units, 0)), sales: R(D.sumMoney(list.map(x => x.sales))) }]],
+      list: list.slice(0, 12).map(x => ['{units} × {name}: {sales}', { units: x.units, name: x.name, sales: R(x.sales) }]),
+      why: list.length > 1 ? [['{name} sold the most.', { name: top.name }]] : []
+    });
+  },
+  creditSales(state, q, now) {
+    const p = period(q, 'week', now), list = state.tx.filter(t => t.type === 'credit' && (!p.from || t.date >= p.from) && (!p.to || t.date <= p.to));
+    if (!list.length) return answer('creditSales', { see: [['Nobody bought on credit {when}, according to your records.', when(p)]] });
+    return answer('creditSales', { see: [['Credit sales {when}: {total}.', { ...when(p), total: R(D.sumMoney(list.map(t => t.amount))) }]], list: list.slice(-10).reverse().map(t => ['{name}: {item}, {amount} on {date}', { name: t.customer, item: (t.qty ? t.qty + ' × ' : '') + t.name, amount: R(t.amount), date: t.date }]) });
+  },
+  grow(state, q, now) { return growth(state, now, 0, 'grow'); },
+  growMore(state, q, now) { return growth(state, now, q.last === 'growMore' ? 6 : 3, 'growMore'); },
+  customers(state, q, now) {
+    if (!hasSales(state)) return nothingYet('customers');
+    const best = sold28(state, now).find(x => x.productId), busy = A.busiestDay(state, now), quiet = quietest(state, now);
+    return answer('customers', {
+      see: [['Your records show what you sell, but not who walks past or why people stay away. This is what they can tell you.', {}]], numbered: true,
+      list: [...(best ? [['Put {name} first on your board and in WhatsApp messages. It is what people buy most: {units} in the last 4 weeks.', { name: best.name, units: best.units }]] : []),
+        ...(busy ? [['Never run out on {day}, your busiest day. A customer who finds nothing may not come back.', { day: { t: busy.day } }]] : []),
+        ...(quiet ? [['Try a small special on {day}, your quietest day, and tell your regular customers the day before.', { day: { t: quiet.day } }]] : []),
+        ['Ask five customers this week what they would like to buy from you.', {}]],
+      act: [['Change one thing at a time for two weeks, then ask me to compare.', {}]]
+    });
+  },
+  quietDay(state, q, now) {
+    const quiet = quietest(state, now), busy = A.busiestDay(state, now);
+    if (!quiet) return answer('quietDay', { see: [['I cannot see a clear quiet day yet. I need sales on more different days.', {}]], act: [['Record your sales for a few days, then ask me again.', {}]] });
+    const offer = offerFor(state);
+    return answer('quietDay', {
+      see: [['{day} is your quietest day: {avg} on average, against {best} on {busy}.', { day: { t: quiet.day }, avg: R(quiet.averageSales), best: R(busy.averageSales), busy: { t: busy.day } }]], numbered: true,
+      list: [['Prepare less on {day}, so that food is not left over.', { day: { t: quiet.day } }],
+        ...(offer ? [['Try a special with {name}. It sells for {price} and costs about {cost} to make, so there is room for a small discount.', { name: offer.p.name, price: R(offer.p.price), cost: R(offer.c.total) }]] : []),
+        ['Use the quiet hours for shopping, or to ask customers to pay what they owe.', {}]],
+      why: [['Never sell below the food cost: then every sale costs you money.', {}]]
+    });
+  },
+  worstProduct(state, q, now) {
+    if (!hasSales(state)) return nothingYet('worstProduct');
+    const list = sold28(state, now).filter(x => x.productId), none = unsold(state, list), low = [...list].sort((a, b) => a.sales - b.sales)[0];
+    return answer('worstProduct', {
+      see: [...(list.length > 1 ? [['In the last 4 weeks {name} sold the least of what you sold: {units} for {sales}.', { name: low.name, units: low.units, sales: R(low.sales) }]] : []),
+        none.length ? ['{n} product(s) did not sell at all in that time: {list}.', { n: none.length, list: none.slice(0, 6).map(p => p.name).join('; ') + (none.length > 6 ? '…' : '') }] : ['Every product on your list sold at least once.', {}]],
+      why: [['A long menu ties up money in ingredients that wait to be used.', {}]],
+      act: [['Before you drop something, check that it was really available, and that customers do not buy it together with other food.', {}]]
+    });
+  },
+  newProduct(state, q, now) {
+    const best = sold28(state, now).find(x => x.productId);
+    return answer('newProduct', {
+      see: [['Your records cannot show if something new will sell, so test it small.', {}]], numbered: true,
+      list: [['Work out the food cost of one item first. Add it in Stock → Products, and IBA shows the profit for your price.', {}],
+        ...(best ? [['Offer it together with {name}, which people already buy most.', { name: best.name }]] : []),
+        ['Buy ingredients for two or three days only.', {}], ['After two weeks, ask me “What is my worst seller?” and decide.', {}]]
+    });
+  },
+  waste(state, q, now) {
+    const ready = state.products.filter(p => !p.archived && p.prep === 'batch' && D.num(p.finished) > 0), quiet = quietest(state, now), fc = F.forecast(state, now);
+    return answer('waste', {
+      see: [['IBA does not record food that is thrown away, so I cannot say how much you lose.', {}], ...(ready.length ? [['You have this ready to sell now: {list}.', { list: ready.slice(0, 6).map(p => `${D.num(p.finished)} × ${p.name}`).join(', ') }]] : [])], numbered: true,
+      list: [fc.sufficient ? ['Ask me each evening what to make tomorrow, and prepare that number.', {}] : ['Write down each day what was left over, and make that much less next time.', {}],
+        ...(quiet ? [['Make less on {day}: it is your quietest day.', { day: { t: quiet.day } }]] : []),
+        ...(ready.length ? [['Sell what is ready before you start a new batch.', {}]] : []),
+        ['Do a stock check in Stock once a week. If much less is left than expected, find out why.', {}]]
+    });
+  },
+  cash(state, q, now) {
+    const a = D.records(state), w = D.records(state, D.addDays(now, -6), now);
+    return answer('cash', {
+      see: [['I cannot see your cash box or your bank account.', {}], ['In all your records, {in} came in and {out} went out: a difference of {net}.', { in: R(a.moneyReceived), out: R(a.moneyPaidOut), net: R(a.netCashMovement) }], ['In the last 7 days the difference was {net}.', { net: R(w.netCashMovement) }]],
+      why: [['Money you took for yourself, or had before you started with IBA, is not in this figure.', {}]],
+      act: [['Count your cash and compare. If there is less, look for expenses that were not recorded.', {}]]
+    });
+  },
+  stockLevel(state, q) {
+    const p = (q.products || []).find(x => x.prep === 'batch');
+    if (!q.ingredient && p) return answer('stockLevel', { see: [['You have {n} of {name} ready to sell.', { n: D.num(p.finished), name: p.name }]] });
+    const all = A.stockAttention(state), pick = q.ingredient ? all.filter(s => s.name === q.ingredient.name) : all;
+    if (!pick.length) return answer('stockLevel', { see: [['There are no ingredients in your stock list yet.', {}]], act: [['Add them in Stock, with what you paid.', {}]] });
+    const item = s => ['{name}: {amount} ({status})', { name: s.name, amount: s.onHand != null ? `${s.onHand} ${s.unit}` : { t: LEVEL[s.level] || 'Not sure' }, status: { t: s.status } }];
+    const low = pick.filter(s => ['running low', 'out of stock'].includes(s.status)), list = [...low, ...pick.filter(s => !low.includes(s))];
+    return answer('stockLevel', { see: [q.ingredient ? ['This is what your records show:', {}] : ['You have {n} ingredient(s) in your stock list.', { n: all.length }]], list: list.slice(0, 10).map(item), act: list.length > 10 ? [['Open Stock to see the rest.', {}]] : [] });
+  },
+  whySales(state, q, now) {
+    if (!hasSales(state)) return nothingYet('whySales');
+    const span = (first, last) => {
+      const from = D.addDays(now, -first), to = D.addDays(now, -last);
+      return { sales: D.records(state, from, to).sales, items: A.productSummary(state, from, to), days: new Set(state.tx.filter(t => D.SALES.includes(t.type) && t.date >= from && t.date <= to).map(t => t.date)).size };
+    };
+    const a = span(7, 1), b = span(14, 8), change = trend(a.sales, b.sales), sold = new Map(a.items.map(x => [x.name, x.sales]));
+    if (change == null) return answer('whySales', { see: [['In the 7 days before today you sold {now}. There is nothing recorded for the week before, so I cannot compare.', { now: R(a.sales) }]] });
+    const drops = b.items.map(x => ({ name: x.name, less: D.r2(x.sales - (sold.get(x.name) || 0)) })).filter(x => x.less > 0).sort((x, y) => y.less - x.less);
+    return answer('whySales', {
+      see: [['In the 7 days before today you sold {now}. The week before that it was {before} ({change}%).', { now: R(a.sales), before: R(b.sales), change: (change > 0 ? '+' : '') + change }], ...(change >= 0 ? [['So your sales did not go down.', {}]] : [])],
+      list: change >= 0 ? [] : [...(a.days < b.days ? [['You have sales on {now} day(s), against {before} the week before.', { now: a.days, before: b.days }]] : []), ...drops.slice(0, 3).map(x => ['{name} sold {less} less.', { name: x.name, less: R(x.less) }])],
+      why: [['Your records show what changed, but not why. Weather, paydays, prices and other sellers are not in them.', {}]],
+      act: change < 0 ? [['Check if these items ran out, and if you were closed on a day when you normally sell.', {}]] : [['Ask me “What can I do to grow my business?” for ideas.', {}]]
+    });
+  },
+  overview(state, q, now) {
+    if (!hasSales(state)) return nothingYet('overview');
+    const { r, t } = fourWeeks(state, now);
+    return answer('overview', {
+      see: [r.estimatedProfit == null ? ['In the last 4 weeks you sold {sales}. Your profit is not fully known.', { sales: R(r.sales) }] : r.estimatedProfit > 0 ? ['In the last 4 weeks your business made an estimated profit of {profit} from {sales} in sales.', { profit: R(r.estimatedProfit), sales: R(r.sales) }] : ['In the last 4 weeks your business made no profit: {profit} from {sales} in sales.', { profit: R(r.estimatedProfit), sales: R(r.sales) }]],
+      list: [...(t == null ? [] : t >= 0 ? [['Sales are {change}% higher than in the 4 weeks before.', { change: t }]] : [['Sales are {change}% lower than in the 4 weeks before.', { change: -t }]]),
+        r.netCashMovement >= 0 ? ['More money came in than went out: {net}.', { net: R(r.netCashMovement) }] : ['More money went out than came in: {net}.', { net: R(-r.netCashMovement) }],
+        r.outstandingTotal > 0 ? ['Customers still owe you {owed}.', { owed: R(r.outstandingTotal) }] : ['Nobody owes you money.', {}]],
+      act: [['Ask me “What can I do to grow my business?” for ideas.', {}]], missing: r.costKnown ? [] : [MISSING_COST(r.unknownCostCount)]
+    });
+  },
+  greeting() { return answer('greeting', { see: [['Hello! What would you like to record or know?', {}]] }); },
+  thanks() { return answer('thanks', { see: [['You are welcome. Good luck with your sales!', {}]] }); },
+  help() {
+    return answer('help', { see: [['I can do two things.', {}]], numbered: true,
+      list: [['Record what happened. Say for example “sold 2 kota for R60 cash” or “spent R50 on transport”.', {}], ['Answer questions from your records. Try “What did I sell today?”, “How is my business doing?”, “Who owes me money?” or “What can I do to grow my business?”', {}]] });
+  },
   regulated() {
     return answer('regulated', {
       see: [['That is a decision I cannot make for you. I am a business helper, not a registered financial adviser, accountant or lawyer.', {}]],
@@ -251,9 +382,65 @@ const TOPICS = {
     });
   },
   unknown() {
-    return answer('unknown', { see: [['I am not sure what you mean. I can tell you about sales, profit, money owed to you, expenses, prices, stock and what to make tomorrow.', {}]], act: [['Or tell me what happened, for example “sold 2 kota for R60 cash”.', {}]] });
+    return answer('unknown', { see: [['I do not understand that question. I can tell you about sales, profit, money owed to you, expenses, prices, stock, what to make tomorrow and how to grow.', {}]], act: [['Or tell me what happened, for example “sold 2 kota for R60 cash”.', {}]] });
   }
 };
+const LEVEL = { full: 'Full', mostly: 'Mostly full', half: 'Half', low: 'Low', almost: 'Almost empty', empty: 'Empty', unknown: 'Not sure' };
+const sold28 = (state, now) => A.productSummary(state, D.addDays(now, -27), now).sort((a, b) => b.units - a.units);
+const unsold = (state, sold) => { const ids = new Set(sold.map(x => x.productId)); return state.products.filter(p => !p.archived && !ids.has(p.id)); };
+// The last 4 weeks, and the change against the 4 weeks before. No comparison when the records do not cover both.
+function fourWeeks(state, now) {
+  const r = D.records(state, D.addDays(now, -27), now), b = D.records(state, D.addDays(now, -55), D.addDays(now, -28)), first = A.firstDate(state);
+  return { r, b, t: first && first <= D.addDays(now, -55) ? trend(r.sales, b.sales) : null };
+}
+// The quietest weekday, when there are at least two to compare and the difference is clear.
+function quietest(state, now) {
+  const all = A.weekdayAverages(state, now).filter(w => w.days >= 2);
+  if (all.length < 2) return null;
+  const low = all.reduce((a, w) => (w.averageSales < a.averageSales ? w : a)), best = Math.max(...all.map(w => w.averageSales));
+  return low.averageSales < best * 0.8 ? low : null;
+}
+// A product that people buy and that keeps at least half of its price after food cost, so it can carry a small discount.
+function offerFor(state) {
+  const sold = new Set(state.tx.map(t => t.productId));
+  return state.products.filter(p => !p.archived && sold.has(p.id)).map(p => ({ p, c: D.costing(state, p) })).filter(e => e.c.marginPercent >= 50).sort((a, b) => b.c.marginPercent - a.c.marginPercent)[0] || null;
+}
+// Ideas for growth. Each one comes from a figure in the records. The most useful for this business comes first.
+function growthIdeas(state, now) {
+  const { r } = fourWeeks(state, now), sold = sold28(state, now).filter(x => x.productId), ids = new Set(sold.map(x => x.productId)), out = [];
+  const add = (score, say) => out.push({ score, say });
+  const earn = sold.filter(x => x.estimatedGrossProfit > 0).sort((a, b) => b.estimatedGrossProfit - a.estimatedGrossProfit), total = D.sumMoney(earn.map(x => x.estimatedGrossProfit));
+  if (r.estimatedProfit != null && r.estimatedProfit < 0) add(100, ['Stop the loss first: your expenses and food cost are {loss} more than your sales.', { loss: R(-r.estimatedProfit) }]);
+  if (r.outstandingTotal > 0) add(r.outstandingTotal > r.sales * 0.1 ? 95 : 45, ['Collect the {owed} that customers owe you. You already earned it.', { owed: R(r.outstandingTotal) }]);
+  if (earn[0]) add(90, ['Push {name}. It brings in {share}% of your gross profit, so make sure it never runs out, and offer it first.', { name: earn[0].name, share: Math.round(earn[0].estimatedGrossProfit / total * 100) }]);
+  const cheap = state.products.filter(p => !p.archived && ids.has(p.id)).map(p => ({ p, c: D.costing(state, p) })).filter(e => e.c.marginPercent != null && e.c.marginPercent < e.c.targetMargin).sort((a, b) => a.c.marginPercent - b.c.marginPercent)[0];
+  if (cheap) add(88, ['Look at the price of {name}. You keep only {margin}% of it. A price of about {price} would reach your target.', { name: cheap.p.name, margin: cheap.c.marginPercent, price: R(cheap.c.suggestedPrice) }]);
+  const quiet = quietest(state, now), busy = A.busiestDay(state, now), offer = offerFor(state);
+  if (quiet) {
+    const day = { day: { t: quiet.day }, avg: R(quiet.averageSales), best: R(busy.averageSales), busy: { t: busy.day } };
+    add(85, offer ? ['Lift your quietest day. On {day} you sell {avg} on average, against {best} on {busy}. Try a special with {name}, which keeps {margin}% of its price.', { ...day, name: offer.p.name, margin: offer.c.marginPercent }]
+      : ['Lift your quietest day. On {day} you sell {avg} on average, against {best} on {busy}.', day]);
+  }
+  const top = r.expenseBreakdown[0];
+  if (top) add(top.amount > r.sales * 0.1 ? 80 : 40, ['Bring down {name}. It cost {amount} in the last 4 weeks.', { name: top.name, amount: R(top.amount) }]);
+  if (earn.length > 1) add(70, ['Sell {b} together with {a}. A customer who buys both brings you more than a customer who buys one.', { a: earn[0].name, b: earn[1].name }]);
+  const up = A.priceChanges(state).find(c => c.changePercent >= 5);
+  if (up) add(65, ['Compare suppliers for {name}. Its price went up {percent}%.', { name: up.name, percent: up.changePercent }]);
+  const none = unsold(state, sold);
+  if (none.length && sold.length) add(60, ['Shorten your menu. {n} product(s) did not sell in the last 4 weeks, for example {list}.', { n: none.length, list: none.slice(0, 3).map(p => p.name).join('; ') }]);
+  if (r.unknownCostCount) add(50, ['Add the missing ingredient prices. For {n} sale(s) you cannot see if you made a profit.', { n: r.unknownCostCount }]);
+  return out.sort((a, b) => b.score - a.score).map(x => x.say);
+}
+function growth(state, now, skip, topic) {
+  if (!hasSales(state)) return nothingYet(topic);
+  const { r, b, t } = fourWeeks(state, now), all = growthIdeas(state, now), list = all.slice(skip, skip + 3);
+  if (!list.length) return answer(topic, { see: [['I have no other ideas from your records right now.', {}]], act: [['Try one of the earlier ideas for two weeks, then ask me again.', {}]] });
+  return answer(topic, {
+    see: [skip ? ['Here are more ideas from your records.', {}] : t == null ? ['In the last 4 weeks you sold {sales}. This is where I see room to grow.', { sales: R(r.sales) }] : ['In the last 4 weeks you sold {sales}, against {before} in the 4 weeks before. This is where I see room to grow.', { sales: R(r.sales), before: R(b.sales) }]],
+    numbered: true, list,
+    act: [['Change one thing at a time for two weeks, then ask me to compare.', {}], ...(all.length > skip + 3 ? [['Ask “What else?” for more ideas.', {}]] : [])]
+  });
+}
 function notEnough(topic, fc) {
   return answer(topic, {
     see: [['I need {needed} recorded trading days to predict sales. You have {have} so far.', { needed: fc.neededDays, have: fc.observedDays }]],
@@ -269,11 +456,13 @@ function reply(question, state, now = D.today()) {
 // Turns an answer into text in one language.
 function render(a, lang) {
   const line = s => s.map(([en, v]) => I.t(lang, en, v)).join(' ');
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   const out = [a.topic === 'make' ? a.see.map(([en, v]) => I.t(lang, en, v)).join('\n') : line(a.see)];
+  if (a.list.length) out.push(a.list.map(([en, v], i) => `${a.numbered ? `${i + 1}.` : '•'} ${cap(I.t(lang, en, v))}`).join('\n'));
   if (a.why.length) out.push(line(a.why));
   if (a.act.length) out.push(`${I.t(lang, 'What you can do:')} ${line(a.act)}`);
   if (a.missing.length) out.push(`${I.t(lang, 'Keep in mind:')} ${line(a.missing)}`);
-  return out.map(t => t.charAt(0).toUpperCase() + t.slice(1)).join('\n\n');
+  return out.map(cap).join('\n\n');
 }
 
 return { reply, render, TOPICS: Object.keys(TOPICS) };

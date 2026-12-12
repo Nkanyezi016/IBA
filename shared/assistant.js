@@ -37,9 +37,9 @@ function present(u, state, lang, now = D.today()) {
     }
   }
 }
-function localReply({ message, lang, fallback, partial }, state, now = D.today()) {
+function localReply({ message, lang, fallback, partial, last }, state, now = D.today()) {
   const language = replyLanguage(lang, message, (partial && partial.lang) || fallback);
-  return present(N.understand(message, state, { today: now, partial }), state, partial && partial.lang && !N.detectLanguage(message) ? partial.lang : language, now);
+  return present(N.understand(message, state, { today: now, partial, last }), state, partial && partial.lang && !N.detectLanguage(message) ? partial.lang : language, now);
 }
 return { localReply, present, proposalText, replyLanguage };
 });

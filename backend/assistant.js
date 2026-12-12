@@ -5,6 +5,7 @@
 const L = require('./lib');
 const N = require('../shared/nlu');
 const A = require('../shared/assistant');
+const V = require('../shared/advisor');
 const AI = require('./ai');
 
 const REASONS = { 503: 'not available', 429: 'busy', 504: 'too slow' };
@@ -20,7 +21,7 @@ async function reply(body, state, d = {}) {
   if (message.length > AI.MAX_MESSAGE) throw new L.HttpError(422, `Keep messages under ${AI.MAX_MESSAGE} characters.`);
   if (body.lang != null && !AI.CHAT_LANGS.includes(body.lang)) throw new L.HttpError(422, 'Choose English, Sesotho or Automatic.');
   const now = L.today(), partial = cleanPartial(body.partial);
-  const ask = { message, lang: body.lang || 'auto', fallback: body.fallback, partial };
+  const ask = { message, lang: body.lang || 'auto', fallback: body.fallback, partial, last: V.TOPICS.includes(body.last) ? body.last : null };
   if (partial) {
     let next;
     try { next = A.localReply(ask, state, now); } catch { next = null; } // a damaged draft is treated as a new message

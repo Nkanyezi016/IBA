@@ -69,7 +69,8 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       await page.evaluate(() => { const b = document.querySelector('#quickform .primary'); b.click(); b.click(); });
       await page.waitForSelector('#quickform', { state: 'detached' });
       assert.equal(await metric('Sales'), 'R60.00');
-      assert.equal(await page.locator('#rows tbody tr').count(), 1);
+      assert.equal(await page.locator('#rows tbody tr:not(.day)').count(), 1);
+      assert.match(await page.locator('#rows .day').innerText(), /^Today · [\s\S]*Sales R60\.00/);
     });
     await t.test('6. records an expense, and keeps what was typed when it is refused', async () => {
       await page.click('[data-add]');

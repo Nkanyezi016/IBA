@@ -2,7 +2,7 @@
 
 This report lists the faults found while reviewing IBA before the MVP, in the version at commit `16b66e7`. It is for the people who maintain IBA.
 
-**46 bugs:** 5 critical, 24 high, 13 medium, 4 low. Two were found in new code while testing it: B34, and part of B23.
+**47 bugs:** 5 critical, 25 high, 13 medium, 4 low. Three were in new code: B34, B47 and part of B23.
 
 The main domain and server faults were reproduced by running the old code. The others were found by reading it. The numbers B01 to B23 also appear in the test names. "Files" are the files of the old version. Its rules in `backend/lib.js` and `backend/analysis.js` now live in `shared/domain.js` and `shared/analysis.js`.
 
@@ -373,6 +373,18 @@ What is still to be checked by hand is in [docs/MANUAL_CHECKS.md](docs/MANUAL_CH
 - **Files:** shared/nlu.js
 - **Solution:** The list now has these words in English and Sesotho.
 - **Regression test:** backend/test/assistant.test.js: "asks instead of guessing"
+- **Status:** Fixed
+
+### B47. The assistant gave the sales figure for almost every question
+
+- **Severity:** High
+- **Steps:** Without a Claude key, ask "What can I do different to grow my business?" and "ke rekisitse eng kajeno".
+- **Expected:** Ideas for growth, and a list of what was sold.
+- **Actual:** Both times: the sales total and profit of today. Found by the owner while testing the new version.
+- **Cause:** The built-in rules sent every question with a word like business, sell, make or money to the sales answer.
+- **Files:** shared/nlu.js, shared/advisor.js
+- **Solution:** Each kind of question has its own answer from the records. Other questions get "I do not understand that question" and a note that smart answers are off.
+- **Regression test:** backend/test/assistant.test.js: "B47"
 - **Status:** Fixed
 
 ## Medium

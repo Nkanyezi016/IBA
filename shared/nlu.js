@@ -267,9 +267,11 @@ function understand(text, state, opts = {}) {
   const isRecord = amounts.length || isBatch || ['sale', 'buy', 'repay', 'owes', 'spend', 'credit'].some(k => RE[k].test(q));
   const isQuestion = RE.question.test(q);
   if (isQuestion || !isRecord) {
-    const topic = classify(q);
+    const period = parsePeriod(q, today), found = matchByName(activeProducts(state), q);
+    // "And yesterday?" asks the last question again, for another period.
+    const topic = classify(q) || (opts.last && period.key && q.split(' ').length <= 6 ? opts.last : null);
     if (!isQuestion && !topic) return { kind: 'unknown' };
-    return { kind: 'question', topic: topic || 'unknown', period: parsePeriod(q, today), product: matchByName(activeProducts(state), q).match, amount: amounts[0] ?? null };
+    return { kind: 'question', topic: topic || 'unknown', last: opts.last || null, period, product: found.match, products: found.match ? [found.match] : found.options, ingredient: matchByName(activeStock(state), q).match, amount: amounts[0] ?? null };
   }
   const when = parseDate(text, today);
   if (when.invalid) return ask('date', ['{date} is not a real date. Which day was it?', { date: when.invalid }], { text: text.replace(when.invalid, '') });
@@ -438,24 +440,42 @@ function continueWith(partial, reply, state, today) {
 }
 
 /* ---------- topics for questions, most specific first ---------- */
+// A word such as "business", "money" or "sell" alone is not enough to pick a topic: then IBA says that it does not understand.
 const TOPICS = [
   ['regulated', /\b(loans?|lend|borrow|invest|investment|shares|crypto|bitcoin|tax|sars|vat|insurance|contract|legal|lawyer|sue|kadimo|kadima|lekgetho|lekhetho)\b/],
+  ['greeting', /^(hi|hello|hey|heita|sawubona|dumela|dumelang|good (morning|afternoon|evening))( iba| there)?[ !?.,]*$/],
+  ['thanks', /\b(thanks|thank you|leboha|lebohile)\b/],
+  ['help', /^(help|help me|thusa|nthuse|ke kopa thuso)[ !.?]*$|\bwhat can you (do|help)|\bhow (do you|does (this|it|iba)) work|\bo ka (nthusa|etsa) (ka )?eng\b/],
+  ['growMore', /\b(what else|anything else|any other|more (ideas|tips|advice)|hape ke eng|ke eng hape|mehopolo e meng)\b/],
+  ['cash', /\b(how much (cash|money)|cash|money) (do (i|we) have|is left|have i got)\b|\bbank balance\b|\bke na le (tjhelete|chelete)\b|\b(tjhelete|chelete) e kae (eo )?ke nang le yona\b/],
+  ['waste', /\b(wast(e|ed|ing)|left ?overs?|throw(ing)? away|thrown away|spoil\w*|go(es)? bad|senyeha|senyehang|masalla|lahla)\b/],
+  ['quietDay', /\b(quiet\w*|slow\w*|worst|least|bad)\b.*\bdays?\b|\bdays?\b.*\b(quiet\w*|slow\w*|worst|least)\b|\bletsatsi\b.*\b(hanyane|fokolang|kgutsitseng)\b|\b(what special|run a special|promotions?|discounts?|combos?)\b/],
+  ['worstProduct', /\b(worst|slow\w*|least)\b.*\b(sell\w*|product|item|food|popular)\b|\b(stop|not|isn't|doesn't|don't) (selling|sell)\b|\bsell(s|ing)? (the )?(least|badly|slowly)\b|\btlohela ho rekisa\b/],
+  ['whySales', /\bwhy\b.*\b(sales|selling|sell|sold|business)\b|\bsales\b.*\b(low|lower|down|drop\w*|slow|decreas\w*|fall\w*|fell)\b|\bhobaneng\b.*\b(thekiso|dithekiso|rekis\w+|kgwebo)\b|\b(dithekiso|thekiso)\b.*\btheoh\w+/],
+  ['customers', /\b(attract|get|find|keep|bring|more|new|lose|losing)\b.*\bcustomers\b|\badvertis\w*|\bmarket(ing)?\b|\bbareki ba (bangata|eketsehileng|batjha)\b/],
+  ['grow', /\b(grow|growing|growth|expand|bigger|hodisa|holisa|atolosa)\b|\b(sell|earn|make) more money\b|\b(sell|earn) more\b|\bmore (sales|money|income)\b|\b(increase|boost|improve) (my |the )?(sales|business|income|shop)\b|\beketsa (dithekiso|thekiso|tjhelete)\b|\bdo (better|different(ly)?)\b/],
+  ['overview', /\b(how|is|are)\b.*\b(business|things|shop)\b.*\b(doing|going|healthy|ok|okay|well|good)\b|\bhow('s| is) (my |the )?(business|shop)\b|\b(overview|summary|summari[sz]e)\b|\bkgwebo\b.*\b(jwang|joang|hantle)\b/],
+  ['newProduct', /\b(should|can|could) i (also )?(start selling|sell|add|introduce)\b|\bnew (product|item|food)s?\b|\bnka (qala ho )?rekisa\b/],
   ['make', /\b(how many|bokae|kae|eng)\b.*\b(make|prepare|bake|cook|etsa|lokisa|apea|pheha)\b|\b(make|prepare|bake|etsa|lokisa|pheha|apea)\b.*\b(tomorrow|hosane|hosasane|kae)\b/],
   ['stockBudget', /\b(budget|tekanyetso)\b/],
   ['afford', /\b(afford|enough money|nka kgona ho reka)\b/],
+  ['creditSales', /\b(who|which customers?|mang)\b.*\b(bought|took|rekile|nkile)\b.*\b(credit|sekoloto|mokitlane)\b/],
+  ['soldItems', /\bwhat (did|have|had) (i|we) (sell|sold)\b|\bwhat (was|were|got) sold\b|\bwhich (products?|items?|foods?) did (i|we) sell\b|\bhow many\b.*\b(sell|sold)\b|\brekisitse( ke)? eng\b|\brekisitseng\b|\brekisitse\b.*\btse kae\b|\btse kae\b.*\brekisitse/],
+  ['stockLevel', /\b(how much|how many)\b.*\b(do (i|we) have|left|remain\w*|in stock)\b|\bstock (level|left|value)\b|\b(ke na le|ho setse|e setseng|tse setseng)\b/],
   ['ingredientCost', /\bingredients?\b.*\b(costing|expensive|cost)\b|\b(cost|costing)\b.*\bingredients?\b/],
   ['buy', /\b(buy|restock|reka|reke|shopping|running low|run out|running out of stock|stock|ingredients?)\b/],
   ['compare', /\b(compare|compared|better than|improving|performed?|perform)\b/],
-  ['busyDay', /\b(busiest|busy|best day|quiet|which day|when do i sell|letsatsi lefe)\b/],
+  ['busyDay', /\b(busiest|busy|best day|which day|when do i sell|letsatsi lefe)\b/],
   ['forecast', /\b(predict|forecast|expect|next week|tomorrow|hosane|hosasane|e tlang|look like)\b/],
   ['owed', /\b(owe|owes|owed|debts?|credit|nkolota|nkolotang|kolota|kolotang|ba kolotang|sekoloto|dikoloto|likoloto|outstanding)\b/],
-  ['price', /\b(price|charge|adjust|raise|too cheap|theko)\b/],
+  ['price', /\b(prices?|charge|adjust|raise|too cheap|theko)\b/],
   ['margin', /\b(margin|improve|more profit|increase (my )?profit|eketsa phaello|ntlafatsa)\b/],
   ['bestProduct', /\b(most profitable|best sell\w*|best food|best product|popular|which (food|product)|me the most|sehlahiswa sefe)\b/],
   ['reserve', /\b(reserve|set aside|save|boloka)\b/],
-  ['expenses', /\b(expenses?|spending|spend|spent|money going|ditshenyehelo|litsenyehelo|going up|running out of money)\b/],
+  ['expenses', /\b(expenses?|spending|spend|spent|money going|ditshenyehelo|litsenyehelo|sebedisitse|going up|running out of money)\b/],
   ['profit', /\b(profit|loss|losing|phaello|tahlehelo|lahlehelwa)\b/],
-  ['sales', /\b(sales?|sell|sold|make|made|earn|earned|money|income|revenue|business|thekiso|rekisitse|entse|tjhelete|chelete|kgwebo)\b/]
+  ['sales', /\b(sales|earn|earned|income|revenue|turnover|thekiso|dithekiso)\b|\bhow much\b.*\b(sell|sold|make|made|money)\b|\b(did|have) (i|we) (sell|sold)\b|\b(rekisitse|entse)\b.*\b(bokae|e kae)\b|\bbokae\b.*\b(rekisitse|entse)\b/],
+  ['grow', /\b(advice|advise|tips?|ideas?|suggest\w*|recommend\w*|keletso|eletsa)\b|\bwhat (should|can|must) i do( now| next| today)?[ ?.!]*$|\bke etse eng[ ?.!]*$/]
 ];
 function classify(text) { const q = norm(text), t = TOPICS.find(([, re]) => re.test(q)); return t ? t[0] : null; }
 
