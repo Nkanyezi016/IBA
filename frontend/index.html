@@ -1,1 +1,39 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ff1683"><title>IBA — Intelligent Business Assistant</title><link rel="stylesheet" href="style.css"></head><body><header><a class="brand" href="#home">IBA<span>.</span><small> INTELLIGENT BUSINESS ASSISTANT</small></a><button class="primary" data-scroll="quicksale">+ Record sale</button></header><main id="app"><p style="padding:40px 0">Loading your business…</p></main><nav id="nav" aria-label="Main navigation"></nav><footer><span>IBA. — Small steps, smarter business.</span><span>Illustrative interface using fictional business data · Stored on the IBA server on this computer</span><button class="link" id="reset">Reset demo</button></footer><div id="toast" role="status"></div><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff1683">
+<meta name="description" content="IBA: a simple money assistant for township food businesses, in English and Sesotho.">
+<title>IBA — Intelligent Business Assistant</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" id="skip" href="#app">Skip to the page</a>
+<header><a class="brand" href="#home">IBA<span>.</span><small> INTELLIGENT BUSINESS ASSISTANT</small></a><button class="link lang-toggle" id="lang">Sesotho</button><button class="primary" id="recordsale" data-scroll="quicksale" hidden>+ Record sale</button></header>
+<div id="demo" hidden></div>
+<div id="sync" hidden></div>
+<main id="app" tabindex="-1"><p style="padding:40px 0" role="status">Loading your business…</p><noscript>IBA needs JavaScript. Please switch it on in your browser.</noscript></main>
+<nav id="nav" aria-label="Main pages" hidden></nav>
+<footer id="foot"></footer>
+<div id="toast" role="status"></div>
+<div id="tip" role="tooltip" hidden></div>
+<script src="/shared/domain.js"></script>
+<script src="/shared/forecast.js"></script>
+<script src="/shared/analysis.js"></script>
+<script src="/shared/nlu.js"></script>
+<script src="/shared/sesotho.js"></script>
+<script src="/shared/i18n.js"></script>
+<script src="/shared/advisor.js"></script>
+<script src="/shared/assistant.js"></script>
+<script src="/core.js"></script>
+<script src="/store.js"></script>
+<script src="/voice.js"></script>
+<script src="/stock.js"></script>
+<script src="/pages.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
