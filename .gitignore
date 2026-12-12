@@ -1,0 +1,15 @@
+# Business data never goes into version control
+backend/data/*
+!backend/data/.gitkeep
+*.db
+*.db-wal
+*.db-shm
+# Secrets
+.env
+.env.*
+!.env.example
+# Tooling
+node_modules/
+test-results/
+playwright-report/
+.DS_Store
