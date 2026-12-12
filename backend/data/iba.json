@@ -60,6 +60,132 @@
       "lastPrice": 20,
       "estPrice": 22,
       "minQty": 2
+    },
+    {
+      "id": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+      "name": "Lengola (bread roll)",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "pieces",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 58,
+      "avgCost": 3.5,
+      "lastPrice": 3.5,
+      "level": null,
+      "legacyCost": false
+    },
+    {
+      "id": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+      "name": "Achaar (relish)",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "portion",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 58,
+      "avgCost": 1.5,
+      "lastPrice": 1.5,
+      "level": null,
+      "legacyCost": false
+    },
+    {
+      "id": "a5be6f42-6efe-4646-929b-069af9074a49",
+      "name": "Slap chips",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "portion",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 58,
+      "avgCost": 6,
+      "lastPrice": 6,
+      "level": null,
+      "legacyCost": false
+    },
+    {
+      "id": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+      "name": "Polony",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "pieces",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 59,
+      "avgCost": 2.5,
+      "lastPrice": 2.5,
+      "level": null,
+      "legacyCost": false
+    },
+    {
+      "id": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+      "name": "Cheese",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "pieces",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 59,
+      "avgCost": 3,
+      "lastPrice": 3,
+      "level": null,
+      "legacyCost": false
+    },
+    {
+      "id": "5e88afc8-d877-44df-914b-63bceee65ccf",
+      "name": "Special sauce",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "portion",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 59,
+      "avgCost": 1.5,
+      "lastPrice": 1.5,
+      "level": null,
+      "legacyCost": false
+    },
+    {
+      "id": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+      "name": "Vienna",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "pieces",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 59,
+      "avgCost": 3.5,
+      "lastPrice": 3.5,
+      "level": null,
+      "legacyCost": false
+    },
+    {
+      "id": "14f82eea-9deb-4264-b8b3-53952123338d",
+      "name": "Russian",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "pieces",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 60,
+      "avgCost": 6,
+      "lastPrice": 6,
+      "level": null,
+      "legacyCost": false
+    },
+    {
+      "id": "9af6dc6c-6c74-4e52-b272-3b8be7308f6b",
+      "name": "Burger patty",
+      "category": "Demo menu",
+      "tracking": "exact",
+      "unit": "pieces",
+      "minQty": null,
+      "estPrice": null,
+      "onHand": 40,
+      "avgCost": 6,
+      "lastPrice": 6,
+      "level": null,
+      "legacyCost": false
     }
   ],
   "products": [
@@ -129,11 +255,632 @@
       "finished": 0,
       "finishedCost": null,
       "archived": false
+    },
+    {
+      "id": "53be5e2e-b9c2-4523-9734-c7917008ae58",
+      "name": "Polony kota",
+      "price": 16,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "8ed163e9-5068-42d6-9141-ebffe8304848",
+      "name": "Polony & cheese kota",
+      "price": 23,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "66a0abf9-a551-461b-9c0c-1ef622520ca5",
+      "name": "Polony, cheese & special kota",
+      "price": 25,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "5e88afc8-d877-44df-914b-63bceee65ccf",
+          "qty": 1,
+          "unit": "portion"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "117b14d9-9fbc-4410-b66c-bfc219c47aca",
+      "name": "Vienna kota",
+      "price": 27,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "846e7c53-adea-43c0-bc65-f0a1fac14663",
+      "name": "Cheese, egg & special kota",
+      "price": 28,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "s3",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "5e88afc8-d877-44df-914b-63bceee65ccf",
+          "qty": 1,
+          "unit": "portion"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "80b1007b-7cee-4424-ad18-675a4edd6e61",
+      "name": "Vienna & cheese kota",
+      "price": 28,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "bf523abf-85f9-42f1-94b1-32f09345ba7e",
+      "name": "Vienna, cheese & special kota",
+      "price": 30,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "5e88afc8-d877-44df-914b-63bceee65ccf",
+          "qty": 1,
+          "unit": "portion"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "694a70e9-bf4d-4263-8996-457dcc6a5c0e",
+      "name": "Burger, cheese & egg kota",
+      "price": 35,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "9af6dc6c-6c74-4e52-b272-3b8be7308f6b",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "s3",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "6e6f1b0e-1bfd-4af7-af8c-46b0eb65bd32",
+      "name": "Russian & cheese kota",
+      "price": 40,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "14f82eea-9deb-4264-b8b3-53952123338d",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "d65ab1e4-a07d-4951-95d5-22e59a151f29",
+      "name": "Burger, cheese & Russian kota",
+      "price": 45,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "9af6dc6c-6c74-4e52-b272-3b8be7308f6b",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "14f82eea-9deb-4264-b8b3-53952123338d",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "0a4e24bb-ef2f-4d4c-86e9-d88798c206fc",
+      "name": "Everything kota",
+      "price": 50,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "a5be6f42-6efe-4646-929b-069af9074a49",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "5e88afc8-d877-44df-914b-63bceee65ccf",
+          "qty": 1,
+          "unit": "portion"
+        },
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "s3",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "14f82eea-9deb-4264-b8b3-53952123338d",
+          "qty": 1,
+          "unit": "pieces"
+        },
+        {
+          "stockId": "9af6dc6c-6c74-4e52-b272-3b8be7308f6b",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "4169daa5-6cc6-4fa6-8a4a-d866ccb719f1",
+      "name": "Extra special",
+      "price": 3,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "5e88afc8-d877-44df-914b-63bceee65ccf",
+          "qty": 1,
+          "unit": "portion"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "7f4d5981-2de6-4693-8954-0c4b0f1af46b",
+      "name": "Extra polony",
+      "price": 2,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "458a42c3-e73c-4950-920d-78548a689510",
+      "name": "Extra cheese",
+      "price": 5,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "1252ef1f-1a3a-4903-a1f0-435006564254",
+      "name": "Extra egg",
+      "price": 5,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "s3",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "4bc9689b-a020-45e8-946f-add6aeb32c0b",
+      "name": "Extra vienna",
+      "price": 15,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "59504893-54fa-4674-878a-1d5aad4d1b0e",
+      "name": "Extra russian",
+      "price": 20,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "14f82eea-9deb-4264-b8b3-53952123338d",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "ca4f7e44-8486-4984-85f3-f9fb82f7313c",
+      "name": "Extra burger",
+      "price": 15,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "9af6dc6c-6c74-4e52-b272-3b8be7308f6b",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
+    },
+    {
+      "id": "dd90a011-6f54-4483-8f20-11fb1f94fb09",
+      "name": "Extra lengola",
+      "price": 1,
+      "prep": "made",
+      "batchSize": 1,
+      "batchIngredients": [
+        {
+          "stockId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+          "qty": 1,
+          "unit": "pieces"
+        }
+      ],
+      "packagingCost": 0,
+      "extraCost": 0,
+      "finished": 0,
+      "finishedCost": null,
+      "archived": false
     }
   ],
   "tx": [
     {
-      "id": "5ce0dfdc-191e-4144-bfa8-67ea8d39d69e",
+      "id": "ba086b6e-57ae-4df6-bfb2-0b8641f10a5b",
       "type": "sale",
       "method": "Cash",
       "date": "2026-11-29",
@@ -145,7 +892,7 @@
       "cost": 42
     },
     {
-      "id": "cbfe088d-b81a-4a68-8360-f2d088e8c58a",
+      "id": "88bd4fd6-cd5e-4f35-b7fa-658958a736ea",
       "type": "sale",
       "method": "Cash",
       "date": "2026-11-29",
@@ -157,7 +904,7 @@
       "cost": 4
     },
     {
-      "id": "2875c52c-8ee7-4d41-a196-bc7f0de238ba",
+      "id": "7aadea6d-fcfe-4fd0-81de-4e94135f38c5",
       "type": "sale",
       "method": "Card",
       "date": "2026-11-30",
@@ -169,7 +916,7 @@
       "cost": 63
     },
     {
-      "id": "929c7041-72d1-4a5e-9c65-eb844aa1cbd8",
+      "id": "a8072af7-3ee2-4269-a185-b387116adfea",
       "type": "sale",
       "method": "Cash",
       "date": "2026-11-30",
@@ -181,7 +928,7 @@
       "cost": 6
     },
     {
-      "id": "93160a05-86ce-45e3-8840-406fabac15d6",
+      "id": "c6c910a2-b32d-40c4-b1e6-94bdb8fd95fa",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-01",
@@ -193,7 +940,7 @@
       "cost": 84
     },
     {
-      "id": "90ee4993-34fc-4d20-894c-90337d0dd8c3",
+      "id": "898c0a4f-3375-4d1e-beee-9583bfecc8bb",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-01",
@@ -205,7 +952,7 @@
       "cost": 8
     },
     {
-      "id": "91b747ed-56cb-4817-aae2-bf278de674d5",
+      "id": "8f8ed8e7-fb7e-4dd1-b137-628ba8e7d536",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-02",
@@ -217,7 +964,7 @@
       "cost": 73.5
     },
     {
-      "id": "0fb9e537-64c7-4aa0-9c60-36baeff6f2ca",
+      "id": "0a4393b2-8418-457f-ba99-bf1409a80df8",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-02",
@@ -229,7 +976,7 @@
       "cost": 8
     },
     {
-      "id": "b32d26c4-3be7-4ae8-80d4-c1a327e45f3c",
+      "id": "44d586ce-e2e4-4804-97d0-249af687cf6b",
       "type": "expense",
       "name": "Transport",
       "amount": 40,
@@ -239,7 +986,7 @@
       "cost": null
     },
     {
-      "id": "e220f030-2d7a-4dac-93c5-80e4ed1c32dc",
+      "id": "70d5d910-9f64-4a1a-b077-ba75334e1b74",
       "type": "sale",
       "method": "Card",
       "date": "2026-12-03",
@@ -251,7 +998,7 @@
       "cost": 63
     },
     {
-      "id": "5473c796-ee6c-48c7-9b7a-df8c5873439f",
+      "id": "8f3e0f11-5e10-4460-a141-53f03bdc1f94",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-03",
@@ -263,7 +1010,7 @@
       "cost": 6
     },
     {
-      "id": "4292b3b5-e2d8-446a-a66f-d6973b78e223",
+      "id": "672e710e-796a-419b-88ef-9aa5c7407cd6",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-04",
@@ -275,7 +1022,7 @@
       "cost": 126
     },
     {
-      "id": "534d4464-473b-4a10-917a-eff814203dc3",
+      "id": "902d7fb9-fc73-478c-9231-ee67627c9b87",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-04",
@@ -287,7 +1034,7 @@
       "cost": 12
     },
     {
-      "id": "38fda379-1ffa-454f-9de2-f27ea4160639",
+      "id": "bb03b8a9-e7db-4b91-a399-2cff77a72cec",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-05",
@@ -299,7 +1046,7 @@
       "cost": 126
     },
     {
-      "id": "6ce5c679-9381-4471-9f1e-af90e36461a1",
+      "id": "a400354a-30d1-4985-a7ca-916f403ebfac",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-05",
@@ -311,7 +1058,7 @@
       "cost": 12
     },
     {
-      "id": "188c557e-6cfc-4920-8400-ebb51c3c95a5",
+      "id": "ca1cf8f2-d36a-4364-83d8-7422ddbfce45",
       "type": "sale",
       "method": "Card",
       "date": "2026-12-06",
@@ -323,7 +1070,7 @@
       "cost": 42
     },
     {
-      "id": "fee802dc-a9e2-4909-8ce5-c36dba786d87",
+      "id": "5d9a92a0-87f3-4c5a-9b53-d8f4103669d4",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-06",
@@ -335,7 +1082,7 @@
       "cost": 4
     },
     {
-      "id": "35231f02-fc77-4f77-a878-2767078a9988",
+      "id": "d21ab1c7-c5de-441a-a3c3-af2421a98afc",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-07",
@@ -347,7 +1094,7 @@
       "cost": 84
     },
     {
-      "id": "c222792f-b5b6-43c1-8946-0ab98c9b93b3",
+      "id": "18e47c3d-1e74-4a11-afb5-41040b648914",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-07",
@@ -359,7 +1106,7 @@
       "cost": 8
     },
     {
-      "id": "e251ef55-8bf3-41f7-a738-22001d976203",
+      "id": "b90bb381-31a0-4fe0-86ab-d79ca1d7a14d",
       "type": "expense",
       "name": "Transport",
       "amount": 40,
@@ -369,7 +1116,7 @@
       "cost": null
     },
     {
-      "id": "55b491f2-cf0d-4e89-b189-4b0cbb5c1012",
+      "id": "f210f3c2-bfa2-4dfd-bfe9-b050d3e8e5f9",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-08",
@@ -381,7 +1128,7 @@
       "cost": 73.5
     },
     {
-      "id": "c0c9b796-2155-4c85-b067-88c1197d1b2a",
+      "id": "cfc4d140-62af-46fc-b18c-3fc32c380284",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-08",
@@ -393,7 +1140,7 @@
       "cost": 8
     },
     {
-      "id": "61887ea3-79b1-41b7-b694-224c1d8800a3",
+      "id": "6422273c-5f93-43a8-aebf-88ffc5132f6c",
       "type": "sale",
       "method": "Card",
       "date": "2026-12-09",
@@ -405,7 +1152,7 @@
       "cost": 63
     },
     {
-      "id": "ebc3d221-c3aa-4ea7-8eb2-0594d431231c",
+      "id": "fd3984d9-612c-4736-aa37-785387b45dfd",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-09",
@@ -417,7 +1164,7 @@
       "cost": 6
     },
     {
-      "id": "4bad5047-b801-4bb7-99ca-3b855d749a23",
+      "id": "4866248f-38cb-4b91-a32d-980fdbed5491",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-10",
@@ -429,7 +1176,7 @@
       "cost": 84
     },
     {
-      "id": "08c9818f-2404-4df5-b291-2d9e992e6515",
+      "id": "50bedfd4-9f1f-4d76-be1f-b423164c90b2",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-10",
@@ -441,7 +1188,7 @@
       "cost": 8
     },
     {
-      "id": "bde9b019-718c-40b1-a545-08dde37e0fdd",
+      "id": "1a0b5c7d-f5d5-4231-8ed6-42a793f71e1f",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-11",
@@ -453,7 +1200,7 @@
       "cost": 126
     },
     {
-      "id": "c523cc32-e35f-410d-9987-825a84865ab1",
+      "id": "e886ec26-2ff7-4443-9e7e-dca4ab0e6fab",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-11",
@@ -465,7 +1212,7 @@
       "cost": 12
     },
     {
-      "id": "a6ca03cb-c329-4ef4-8c91-08a7f0ed8bda",
+      "id": "8f23ef85-c8c8-40c6-94ac-1501757987fc",
       "type": "sale",
       "method": "Card",
       "date": "2026-12-12",
@@ -477,7 +1224,7 @@
       "cost": 126
     },
     {
-      "id": "61c16ba7-1b06-45f4-a88e-c82e83e5fccf",
+      "id": "28db934e-b3e8-4934-93cc-2d8bfe7ec647",
       "type": "sale",
       "method": "Cash",
       "date": "2026-12-12",
@@ -489,7 +1236,7 @@
       "cost": 12
     },
     {
-      "id": "e32e0d70-6360-472a-9e7b-45a27b6bdbae",
+      "id": "d0b70f58-f8aa-4420-8715-53b00c84533c",
       "type": "expense",
       "name": "Transport",
       "amount": 40,
@@ -499,7 +1246,7 @@
       "cost": null
     },
     {
-      "id": "6dc39793-2c78-482f-9d2d-dae29151851a",
+      "id": "6fcec60a-5ce1-47e9-9982-863611e702d4",
       "type": "credit",
       "method": "Credit",
       "date": "2026-12-04",
@@ -511,7 +1258,7 @@
       "cost": 21
     },
     {
-      "id": "cc920f52-646c-436a-ac8d-ecaa6445b99e",
+      "id": "fd36a9d4-94a0-4740-b6af-4e6957d648ca",
       "type": "credit",
       "method": "Credit",
       "date": "2026-12-12",
@@ -523,7 +1270,7 @@
       "cost": 31.5
     },
     {
-      "id": "a26208a0-facf-4efa-95f7-6e3f59708532",
+      "id": "5b43bf6e-3ee7-4d3d-8b3f-84e1d0ff0365",
       "type": "repayment",
       "name": "Repayment",
       "amount": 30,
@@ -533,7 +1280,7 @@
       "cost": null
     },
     {
-      "id": "f17dff97-f151-440f-9510-8958ba51c960",
+      "id": "5732272c-f78e-4ad8-9658-d40a753cfb7f",
       "type": "expense",
       "name": "Gas",
       "amount": 30,
@@ -541,6 +1288,30 @@
       "date": "2026-12-09",
       "customer": "",
       "cost": null
+    },
+    {
+      "id": "947cdcdf-374e-4c96-b061-9107b8baaf9b",
+      "type": "sale",
+      "method": "Cash",
+      "date": "2026-12-12",
+      "customer": "",
+      "name": "Vienna kota",
+      "qty": 1,
+      "productId": "117b14d9-9fbc-4410-b66c-bfc219c47aca",
+      "amount": 27,
+      "cost": 14.5
+    },
+    {
+      "id": "a04b87c2-ff78-4846-84a2-e2696666eef0",
+      "type": "sale",
+      "method": "Cash",
+      "date": "2026-12-12",
+      "customer": "",
+      "name": "Polony, cheese & special kota",
+      "qty": 1,
+      "productId": "66a0abf9-a551-461b-9c0c-1ef622520ca5",
+      "amount": 25,
+      "cost": 18
     }
   ],
   "purchases": [],
@@ -548,8 +1319,8 @@
   "checks": [],
   "movements": [
     {
-      "id": "efb1b7f7-ba1e-4786-9dfb-e954a23ec6f4",
-      "ts": 1797047580808,
+      "id": "4525d57b-439d-455b-827a-b034a410927d",
+      "ts": 1797081797151,
       "date": "2026-11-28",
       "kind": "opening",
       "ingredientId": "s1",
@@ -559,8 +1330,8 @@
       "unit": "loaves"
     },
     {
-      "id": "b44bbd8b-39d2-4bdc-ad36-e5201e172411",
-      "ts": 1797047580808,
+      "id": "5c00ba8b-ab8c-42fe-a86f-34e610573a62",
+      "ts": 1797081797151,
       "date": "2026-11-28",
       "kind": "opening",
       "ingredientId": "s2",
@@ -570,8 +1341,8 @@
       "unit": "portion"
     },
     {
-      "id": "95ff65fb-bf6d-43b1-a3a6-d0cdc3da5aad",
-      "ts": 1797047580808,
+      "id": "2cde27e8-8a23-4dc7-961f-e2acebad7f04",
+      "ts": 1797081797151,
       "date": "2026-11-28",
       "kind": "opening",
       "ingredientId": "s3",
@@ -581,8 +1352,8 @@
       "unit": "pieces"
     },
     {
-      "id": "c236b95e-5224-4084-964a-91e7e678d082",
-      "ts": 1797047580808,
+      "id": "60764d2f-23e7-4fc9-a463-0330baf99ac2",
+      "ts": 1797081797151,
       "date": "2026-11-28",
       "kind": "opening",
       "ingredientId": "s5",
@@ -592,514 +1363,514 @@
       "unit": "kg"
     },
     {
-      "id": "442be2e1-6167-4d83-96b2-4282018170e4",
-      "ts": 1797047580810,
+      "id": "93a53064-18c4-43d6-9da8-fc294b005650",
+      "ts": 1797081797153,
       "date": "2026-11-29",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -2,
-      "refId": "5ce0dfdc-191e-4144-bfa8-67ea8d39d69e",
+      "refId": "ba086b6e-57ae-4df6-bfb2-0b8641f10a5b",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "8070c570-0978-49bf-965b-9d02634a114f",
-      "ts": 1797047580810,
+      "id": "f018cab2-84ee-45c2-8352-b46799df1753",
+      "ts": 1797081797153,
       "date": "2026-11-29",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -4,
-      "refId": "5ce0dfdc-191e-4144-bfa8-67ea8d39d69e",
+      "refId": "ba086b6e-57ae-4df6-bfb2-0b8641f10a5b",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "8952cbaf-ca8e-4228-992e-a95fc8559227",
-      "ts": 1797047580810,
+      "id": "4919c1d4-9c5d-43bb-991d-995c4e8494e2",
+      "ts": 1797081797153,
       "date": "2026-11-29",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -2,
-      "refId": "cbfe088d-b81a-4a68-8360-f2d088e8c58a",
+      "refId": "88bd4fd6-cd5e-4f35-b7fa-658958a736ea",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "918bf4f3-5b39-40a6-b40d-1a2f314104e2",
-      "ts": 1797047580810,
+      "id": "54e72127-5ded-4066-9e14-fc426da8a3ea",
+      "ts": 1797081797153,
       "date": "2026-11-30",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -3,
-      "refId": "2875c52c-8ee7-4d41-a196-bc7f0de238ba",
+      "refId": "7aadea6d-fcfe-4fd0-81de-4e94135f38c5",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "d21f1d65-a7a7-4d83-82ca-2297b2aa7c91",
-      "ts": 1797047580810,
+      "id": "7a33a8e5-3885-4567-b8e3-0ec78a49590f",
+      "ts": 1797081797153,
       "date": "2026-11-30",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -6,
-      "refId": "2875c52c-8ee7-4d41-a196-bc7f0de238ba",
+      "refId": "7aadea6d-fcfe-4fd0-81de-4e94135f38c5",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "eea5b22b-f91d-4744-b905-a29764ea8afa",
-      "ts": 1797047580810,
+      "id": "455d5c51-3499-4b49-a371-f228e77cc70d",
+      "ts": 1797081797153,
       "date": "2026-11-30",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -3,
-      "refId": "929c7041-72d1-4a5e-9c65-eb844aa1cbd8",
+      "refId": "a8072af7-3ee2-4269-a185-b387116adfea",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "77f5dc72-89f6-4792-ac6f-c246c32d3b56",
-      "ts": 1797047580811,
+      "id": "bd9d97ba-265f-48ab-9ce2-0c2f32b74824",
+      "ts": 1797081797154,
       "date": "2026-12-01",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -4,
-      "refId": "93160a05-86ce-45e3-8840-406fabac15d6",
+      "refId": "c6c910a2-b32d-40c4-b1e6-94bdb8fd95fa",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "c2fda19b-8bda-45e9-9c94-bff7e18fc9d2",
-      "ts": 1797047580811,
+      "id": "4c0cc6af-df3d-441e-b61e-bfec18249b05",
+      "ts": 1797081797154,
       "date": "2026-12-01",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -8,
-      "refId": "93160a05-86ce-45e3-8840-406fabac15d6",
+      "refId": "c6c910a2-b32d-40c4-b1e6-94bdb8fd95fa",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "d9c7220a-bb01-4d06-9eb6-bb9f69e8b53b",
-      "ts": 1797047580811,
+      "id": "cd9a732b-8edf-4a43-b623-997237b9c212",
+      "ts": 1797081797154,
       "date": "2026-12-01",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -4,
-      "refId": "90ee4993-34fc-4d20-894c-90337d0dd8c3",
+      "refId": "898c0a4f-3375-4d1e-beee-9583bfecc8bb",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "ad8822b0-7879-4963-bdb5-31c5a7168710",
-      "ts": 1797047580811,
+      "id": "ded32801-80ef-4825-b546-fb131deb1d59",
+      "ts": 1797081797154,
       "date": "2026-12-02",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -3.5,
-      "refId": "91b747ed-56cb-4817-aae2-bf278de674d5",
+      "refId": "8f8ed8e7-fb7e-4dd1-b137-628ba8e7d536",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "83351d4a-df7f-4b48-aa60-1b22c6c1a859",
-      "ts": 1797047580811,
+      "id": "904bacaa-19c0-4ce8-b598-d1d985ca4581",
+      "ts": 1797081797154,
       "date": "2026-12-02",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -7,
-      "refId": "91b747ed-56cb-4817-aae2-bf278de674d5",
+      "refId": "8f8ed8e7-fb7e-4dd1-b137-628ba8e7d536",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "8b402294-be73-4bd0-acd3-2a1a6e058271",
-      "ts": 1797047580811,
+      "id": "165baa6f-96af-4aff-ade0-469d6150983b",
+      "ts": 1797081797154,
       "date": "2026-12-02",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -4,
-      "refId": "0fb9e537-64c7-4aa0-9c60-36baeff6f2ca",
+      "refId": "0a4393b2-8418-457f-ba99-bf1409a80df8",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "0747ed28-3e73-4a06-a9d6-03e4018a4126",
-      "ts": 1797047580811,
+      "id": "19a344b8-6f3d-4fde-9727-e247f4942cc6",
+      "ts": 1797081797154,
       "date": "2026-12-03",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -3,
-      "refId": "e220f030-2d7a-4dac-93c5-80e4ed1c32dc",
+      "refId": "70d5d910-9f64-4a1a-b077-ba75334e1b74",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "49ef2edb-b9ab-4f0c-acb6-16092aa5d1c0",
-      "ts": 1797047580811,
+      "id": "73b9b8de-f024-45d0-ad0c-a1477395b019",
+      "ts": 1797081797154,
       "date": "2026-12-03",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -6,
-      "refId": "e220f030-2d7a-4dac-93c5-80e4ed1c32dc",
+      "refId": "70d5d910-9f64-4a1a-b077-ba75334e1b74",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "1b9f7ffc-0247-44ab-b7ee-9c40fd68bcf0",
-      "ts": 1797047580811,
+      "id": "eee221bf-53b6-40d8-a0ff-63f2501a704b",
+      "ts": 1797081797154,
       "date": "2026-12-03",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -3,
-      "refId": "5473c796-ee6c-48c7-9b7a-df8c5873439f",
+      "refId": "8f3e0f11-5e10-4460-a141-53f03bdc1f94",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "e44fee32-370b-46ff-8d19-306ba3959486",
-      "ts": 1797047580811,
+      "id": "6a2fafef-40b1-4bfd-a556-d932cd8eaed5",
+      "ts": 1797081797154,
       "date": "2026-12-04",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -6,
-      "refId": "4292b3b5-e2d8-446a-a66f-d6973b78e223",
+      "refId": "672e710e-796a-419b-88ef-9aa5c7407cd6",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "18cc5c43-fc2d-4449-8979-f1a6f1d209b4",
-      "ts": 1797047580811,
+      "id": "47c038dc-0376-4f14-9c07-1935320fe2d7",
+      "ts": 1797081797154,
       "date": "2026-12-04",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -12,
-      "refId": "4292b3b5-e2d8-446a-a66f-d6973b78e223",
+      "refId": "672e710e-796a-419b-88ef-9aa5c7407cd6",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "a6b42111-6add-473d-841c-af5597e25213",
-      "ts": 1797047580811,
+      "id": "8e5c65f8-a693-4c76-b16e-f9c9a144adb2",
+      "ts": 1797081797154,
       "date": "2026-12-04",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -6,
-      "refId": "534d4464-473b-4a10-917a-eff814203dc3",
+      "refId": "902d7fb9-fc73-478c-9231-ee67627c9b87",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "a9ac1dd0-5f5e-4695-adcc-0848c8bebff7",
-      "ts": 1797047580811,
+      "id": "d71ea68f-5ec2-49f7-8aff-28d26e969868",
+      "ts": 1797081797154,
       "date": "2026-12-05",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -6,
-      "refId": "38fda379-1ffa-454f-9de2-f27ea4160639",
+      "refId": "bb03b8a9-e7db-4b91-a399-2cff77a72cec",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "5516cf5f-c513-4111-a0df-4d1ef9348a41",
-      "ts": 1797047580811,
+      "id": "414f65a4-06f6-4d86-9596-ca9cb8398d1b",
+      "ts": 1797081797154,
       "date": "2026-12-05",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -12,
-      "refId": "38fda379-1ffa-454f-9de2-f27ea4160639",
+      "refId": "bb03b8a9-e7db-4b91-a399-2cff77a72cec",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "9976f804-8530-4ecd-9ac9-662e15848318",
-      "ts": 1797047580811,
+      "id": "5fa1d60e-b373-4750-b2ae-4012b1b58e21",
+      "ts": 1797081797154,
       "date": "2026-12-05",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -6,
-      "refId": "6ce5c679-9381-4471-9f1e-af90e36461a1",
+      "refId": "a400354a-30d1-4985-a7ca-916f403ebfac",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "0efe013d-6cc0-44c2-bfe5-5ea97496ee2e",
-      "ts": 1797047580811,
+      "id": "660e851f-ccf1-4b59-ae5f-53b491afed49",
+      "ts": 1797081797154,
       "date": "2026-12-06",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -2,
-      "refId": "188c557e-6cfc-4920-8400-ebb51c3c95a5",
+      "refId": "ca1cf8f2-d36a-4364-83d8-7422ddbfce45",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "ab1a8ca7-ef2c-4853-8b28-d55773e9b5ab",
-      "ts": 1797047580811,
+      "id": "0a3c7472-c4d0-47bd-afb6-8a89952a8725",
+      "ts": 1797081797154,
       "date": "2026-12-06",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -4,
-      "refId": "188c557e-6cfc-4920-8400-ebb51c3c95a5",
+      "refId": "ca1cf8f2-d36a-4364-83d8-7422ddbfce45",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "b9e20573-eb8e-4f61-b57c-10469e70edf7",
-      "ts": 1797047580811,
+      "id": "e02cb337-bbac-4414-8be7-ba59bd991c1b",
+      "ts": 1797081797154,
       "date": "2026-12-06",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -2,
-      "refId": "fee802dc-a9e2-4909-8ce5-c36dba786d87",
+      "refId": "5d9a92a0-87f3-4c5a-9b53-d8f4103669d4",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "99661e3e-0df7-463c-babb-9f40d6a5574a",
-      "ts": 1797047580811,
+      "id": "bfad04f1-26ba-410c-b24f-f5bbfd3005b9",
+      "ts": 1797081797154,
       "date": "2026-12-07",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -4,
-      "refId": "35231f02-fc77-4f77-a878-2767078a9988",
+      "refId": "d21ab1c7-c5de-441a-a3c3-af2421a98afc",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "864ff38e-8085-4a5d-aa51-9a8537540bfc",
-      "ts": 1797047580811,
+      "id": "078f7b86-8c42-4801-a1a0-20aa801dcc6c",
+      "ts": 1797081797154,
       "date": "2026-12-07",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -8,
-      "refId": "35231f02-fc77-4f77-a878-2767078a9988",
+      "refId": "d21ab1c7-c5de-441a-a3c3-af2421a98afc",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "35b482b3-0377-474f-99ca-70b52e4de44d",
-      "ts": 1797047580811,
+      "id": "b7f550cd-5834-44df-83ab-146a71d6daac",
+      "ts": 1797081797154,
       "date": "2026-12-07",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -4,
-      "refId": "c222792f-b5b6-43c1-8946-0ab98c9b93b3",
+      "refId": "18e47c3d-1e74-4a11-afb5-41040b648914",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "0ecf4728-2b20-4473-bf3f-e7cfec2a8245",
-      "ts": 1797047580811,
+      "id": "a4dbc047-bcef-49d0-974e-1975850e550a",
+      "ts": 1797081797154,
       "date": "2026-12-08",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -3.5,
-      "refId": "55b491f2-cf0d-4e89-b189-4b0cbb5c1012",
+      "refId": "f210f3c2-bfa2-4dfd-bfe9-b050d3e8e5f9",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "24e2443c-b2c2-49ac-b176-a01ce82ce155",
-      "ts": 1797047580811,
+      "id": "9d7aa560-69ee-425f-8848-3ec02a31f6ff",
+      "ts": 1797081797154,
       "date": "2026-12-08",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -7,
-      "refId": "55b491f2-cf0d-4e89-b189-4b0cbb5c1012",
+      "refId": "f210f3c2-bfa2-4dfd-bfe9-b050d3e8e5f9",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "62b7d608-dedc-4dfe-a584-6fd53130813e",
-      "ts": 1797047580811,
+      "id": "bdce90f6-335f-4c5e-97fe-21f1174509a3",
+      "ts": 1797081797154,
       "date": "2026-12-08",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -4,
-      "refId": "c0c9b796-2155-4c85-b067-88c1197d1b2a",
+      "refId": "cfc4d140-62af-46fc-b18c-3fc32c380284",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "1f065a49-eccc-48ff-acf2-92ed90893396",
-      "ts": 1797047580811,
+      "id": "1e9891be-2a8c-4813-bfe8-e89c99f53771",
+      "ts": 1797081797154,
       "date": "2026-12-09",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -3,
-      "refId": "61887ea3-79b1-41b7-b694-224c1d8800a3",
+      "refId": "6422273c-5f93-43a8-aebf-88ffc5132f6c",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "2273b693-ce37-44ea-893b-6b38d0e4de83",
-      "ts": 1797047580811,
+      "id": "6703d70a-c398-448e-bfb6-ed2ed1380c93",
+      "ts": 1797081797154,
       "date": "2026-12-09",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -6,
-      "refId": "61887ea3-79b1-41b7-b694-224c1d8800a3",
+      "refId": "6422273c-5f93-43a8-aebf-88ffc5132f6c",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "e2e5df3a-f7cb-4d0a-9d41-81f923fa3b0f",
-      "ts": 1797047580811,
+      "id": "3aca7930-702b-4524-8a1d-87025d1245d3",
+      "ts": 1797081797154,
       "date": "2026-12-09",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -3,
-      "refId": "ebc3d221-c3aa-4ea7-8eb2-0594d431231c",
+      "refId": "fd3984d9-612c-4736-aa37-785387b45dfd",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "86cbe993-25e3-45c5-9024-2c992972a4a4",
-      "ts": 1797047580811,
+      "id": "0386e174-1873-4fdf-bc88-5cdee1dec385",
+      "ts": 1797081797154,
       "date": "2026-12-10",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -4,
-      "refId": "4bad5047-b801-4bb7-99ca-3b855d749a23",
+      "refId": "4866248f-38cb-4b91-a32d-980fdbed5491",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "d7cb47dc-ad63-4013-a606-c91099c4c308",
-      "ts": 1797047580811,
+      "id": "69dbbe42-5174-4573-9cf1-8c73bea89772",
+      "ts": 1797081797154,
       "date": "2026-12-10",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -8,
-      "refId": "4bad5047-b801-4bb7-99ca-3b855d749a23",
+      "refId": "4866248f-38cb-4b91-a32d-980fdbed5491",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "6fad32e4-3ba2-48de-8a63-b3899717f540",
-      "ts": 1797047580811,
+      "id": "16af00ff-147e-4d30-a482-1a394efd64da",
+      "ts": 1797081797154,
       "date": "2026-12-10",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -4,
-      "refId": "08c9818f-2404-4df5-b291-2d9e992e6515",
+      "refId": "50bedfd4-9f1f-4d76-be1f-b423164c90b2",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "9582f7ff-df3b-4a67-b0d1-21616de75f0e",
-      "ts": 1797047580811,
+      "id": "9695939a-e8b9-434e-86e8-f2aec966d969",
+      "ts": 1797081797154,
       "date": "2026-12-11",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -6,
-      "refId": "bde9b019-718c-40b1-a545-08dde37e0fdd",
+      "refId": "1a0b5c7d-f5d5-4231-8ed6-42a793f71e1f",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "9814dff3-5f0a-4c0f-b2a3-fa1ef58a7f97",
-      "ts": 1797047580811,
+      "id": "f336f263-adb1-4467-8852-92df5b334dfd",
+      "ts": 1797081797154,
       "date": "2026-12-11",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -12,
-      "refId": "bde9b019-718c-40b1-a545-08dde37e0fdd",
+      "refId": "1a0b5c7d-f5d5-4231-8ed6-42a793f71e1f",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "d1d5e13d-41dd-4918-82c0-79212ff5c8b2",
-      "ts": 1797047580811,
+      "id": "9059c1d8-bd13-4786-98ea-e855ed8f97f0",
+      "ts": 1797081797154,
       "date": "2026-12-11",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -6,
-      "refId": "c523cc32-e35f-410d-9987-825a84865ab1",
+      "refId": "e886ec26-2ff7-4443-9e7e-dca4ab0e6fab",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "780bcf45-b629-40d5-a414-27a5a2fc998a",
-      "ts": 1797047580811,
+      "id": "1398bf2d-84ca-41ed-8fcb-290909a09200",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -6,
-      "refId": "a6ca03cb-c329-4ef4-8c91-08a7f0ed8bda",
+      "refId": "8f23ef85-c8c8-40c6-94ac-1501757987fc",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "6e3110c4-3ca8-4299-b379-f415985a46ef",
-      "ts": 1797047580811,
+      "id": "66cc632c-ac90-4683-8160-7dbd4d1ad824",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -12,
-      "refId": "a6ca03cb-c329-4ef4-8c91-08a7f0ed8bda",
+      "refId": "8f23ef85-c8c8-40c6-94ac-1501757987fc",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "680e152f-a427-4cb7-bfe5-15768b92dea1",
-      "ts": 1797047580812,
+      "id": "dff5d74a-05cc-4660-906e-e170f9e299b8",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "consume_sale",
       "ingredientId": "s2",
       "qty": -6,
-      "refId": "61c16ba7-1b06-45f4-a88e-c82e83e5fccf",
+      "refId": "28db934e-b3e8-4934-93cc-2d8bfe7ec647",
       "exact": true,
       "unit": "portion"
     },
     {
-      "id": "e964e978-dad2-4ef4-9ae9-2085d6fbc0d9",
-      "ts": 1797047580812,
+      "id": "5d4beb81-5096-4e7d-bcd7-5ed238f53cc1",
+      "ts": 1797081797154,
       "date": "2026-12-04",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -1,
-      "refId": "6dc39793-2c78-482f-9d2d-dae29151851a",
+      "refId": "6fcec60a-5ce1-47e9-9982-863611e702d4",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "c8dd76ce-1683-4a5d-92b7-09c5e0c1c4b8",
-      "ts": 1797047580812,
+      "id": "dde55682-a44f-4fba-98a7-a9d1495f8713",
+      "ts": 1797081797154,
       "date": "2026-12-04",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -2,
-      "refId": "6dc39793-2c78-482f-9d2d-dae29151851a",
+      "refId": "6fcec60a-5ce1-47e9-9982-863611e702d4",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "c5aae674-c454-47b4-b8c7-6c53fc24f720",
-      "ts": 1797047580812,
+      "id": "ab713774-043c-426e-b738-7264a6e61e14",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "consume_sale",
       "ingredientId": "s1",
       "qty": -1.5,
-      "refId": "cc920f52-646c-436a-ac8d-ecaa6445b99e",
+      "refId": "fd36a9d4-94a0-4740-b6af-4e6957d648ca",
       "exact": true,
       "unit": "loaves"
     },
     {
-      "id": "398cf679-57c3-4c3d-bed7-7f7bea69aa4b",
-      "ts": 1797047580812,
+      "id": "5db37820-4ad2-4c3f-b0f2-a3f2d1c08e11",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "consume_sale",
       "ingredientId": "s3",
       "qty": -3,
-      "refId": "cc920f52-646c-436a-ac8d-ecaa6445b99e",
+      "refId": "fd36a9d4-94a0-4740-b6af-4e6957d648ca",
       "exact": true,
       "unit": "pieces"
     },
     {
-      "id": "91a67f25-2c05-4cd8-b0d3-93430f2efbfb",
-      "ts": 1797047580812,
+      "id": "33d92d09-b421-43da-aadb-b1b934c8a017",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "check",
       "ingredientId": "s1",
@@ -1110,8 +1881,8 @@
       "note": "Demo stock check"
     },
     {
-      "id": "4323547c-0d65-4557-89ab-307dbd180d7d",
-      "ts": 1797047580812,
+      "id": "4d7dbd3b-4dc9-4b01-a83c-88817d569583",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "check",
       "ingredientId": "s2",
@@ -1122,8 +1893,8 @@
       "note": "Demo stock check"
     },
     {
-      "id": "d9818849-d395-4e77-9a7c-72c246da11dc",
-      "ts": 1797047580812,
+      "id": "c6cb7d10-b30a-41b9-86f1-e59394f96831",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "check",
       "ingredientId": "s3",
@@ -1134,8 +1905,8 @@
       "note": "Demo stock check"
     },
     {
-      "id": "1c1904c4-2296-4c8a-9319-73cc878f0eed",
-      "ts": 1797047580812,
+      "id": "4df624a4-093e-4cac-b787-e72a003db3e9",
+      "ts": 1797081797154,
       "date": "2026-12-12",
       "kind": "check",
       "ingredientId": "s5",
@@ -1144,7 +1915,247 @@
       "exact": true,
       "unit": "kg",
       "note": "Demo stock check"
+    },
+    {
+      "id": "d327cdde-e676-4568-884d-3fb19f8ee73d",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+      "qty": 60,
+      "refId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "e3d0caf0-43f9-4ee5-9489-cb630b327d0c",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+      "qty": 60,
+      "refId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+      "exact": true,
+      "unit": "portion"
+    },
+    {
+      "id": "3e957ff7-5e0f-4575-9d19-980cc4dc4500",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "a5be6f42-6efe-4646-929b-069af9074a49",
+      "qty": 60,
+      "refId": "a5be6f42-6efe-4646-929b-069af9074a49",
+      "exact": true,
+      "unit": "portion"
+    },
+    {
+      "id": "9fd9c9b9-9086-4e1d-abff-fc858a93d29f",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+      "qty": 60,
+      "refId": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "e9df5546-5910-4b69-b474-8dca9231c734",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+      "qty": 60,
+      "refId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "77bfd824-8479-4cf6-b23d-450cb3d79f39",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "5e88afc8-d877-44df-914b-63bceee65ccf",
+      "qty": 60,
+      "refId": "5e88afc8-d877-44df-914b-63bceee65ccf",
+      "exact": true,
+      "unit": "portion"
+    },
+    {
+      "id": "ec62cbd4-4925-4c95-825f-8f8175dd326d",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+      "qty": 60,
+      "refId": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "70cd9f3a-8e40-498f-bd70-ed8a1006acbd",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "14f82eea-9deb-4264-b8b3-53952123338d",
+      "qty": 60,
+      "refId": "14f82eea-9deb-4264-b8b3-53952123338d",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "dc39283e-93de-4b11-b50e-e61a56c6f05e",
+      "ts": 1797081797155,
+      "date": "2026-12-12",
+      "kind": "opening",
+      "ingredientId": "9af6dc6c-6c74-4e52-b272-3b8be7308f6b",
+      "qty": 40,
+      "refId": "9af6dc6c-6c74-4e52-b272-3b8be7308f6b",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "bfd78591-07dd-4f7c-8d94-efa6b273dd60",
+      "ts": 1797081907428,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+      "qty": -1,
+      "refId": "947cdcdf-374e-4c96-b061-9107b8baaf9b",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "d6a60d09-ec8d-463a-b893-d51ff5de440f",
+      "ts": 1797081907444,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+      "qty": -1,
+      "refId": "947cdcdf-374e-4c96-b061-9107b8baaf9b",
+      "exact": true,
+      "unit": "portion"
+    },
+    {
+      "id": "dbd929a8-6622-4d0f-aab4-7278bec39035",
+      "ts": 1797081907444,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "a5be6f42-6efe-4646-929b-069af9074a49",
+      "qty": -1,
+      "refId": "947cdcdf-374e-4c96-b061-9107b8baaf9b",
+      "exact": true,
+      "unit": "portion"
+    },
+    {
+      "id": "2f7e372a-96ad-431e-b552-c54ea2fb3d8f",
+      "ts": 1797081907444,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "7aaf9555-bddb-4940-b2c0-d9d1ea42c28e",
+      "qty": -1,
+      "refId": "947cdcdf-374e-4c96-b061-9107b8baaf9b",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "d86231bd-5988-4a11-bfb1-cbe9ecc41f42",
+      "ts": 1797082156791,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "251b8eb8-e481-4ca9-bb5d-fda4307f8b11",
+      "qty": -1,
+      "refId": "a04b87c2-ff78-4846-84a2-e2696666eef0",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "99052bf1-b3b7-4ee5-97f8-defd9193be53",
+      "ts": 1797082156791,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "2af406a6-3ae8-48f8-b380-a1f20d8db149",
+      "qty": -1,
+      "refId": "a04b87c2-ff78-4846-84a2-e2696666eef0",
+      "exact": true,
+      "unit": "portion"
+    },
+    {
+      "id": "af1e5087-4f82-45f3-875a-7c7a1ba44f23",
+      "ts": 1797082156791,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "a5be6f42-6efe-4646-929b-069af9074a49",
+      "qty": -1,
+      "refId": "a04b87c2-ff78-4846-84a2-e2696666eef0",
+      "exact": true,
+      "unit": "portion"
+    },
+    {
+      "id": "d2131353-4b7b-45df-bcfc-f85e809d0331",
+      "ts": 1797082156791,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "8dc5d22a-f402-47c9-8b5e-beb2880611c2",
+      "qty": -1,
+      "refId": "a04b87c2-ff78-4846-84a2-e2696666eef0",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "ce1fe85c-a96b-4e7d-bb39-15fbae51aead",
+      "ts": 1797082156791,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "3641ef5b-d212-4171-beeb-b29d0c6ed740",
+      "qty": -1,
+      "refId": "a04b87c2-ff78-4846-84a2-e2696666eef0",
+      "exact": true,
+      "unit": "pieces"
+    },
+    {
+      "id": "ef5443c2-91ef-48d5-8e13-8ef2491e50fc",
+      "ts": 1797082156791,
+      "date": "2026-12-12",
+      "kind": "consume_sale",
+      "ingredientId": "5e88afc8-d877-44df-914b-63bceee65ccf",
+      "qty": -1,
+      "refId": "a04b87c2-ff78-4846-84a2-e2696666eef0",
+      "exact": true,
+      "unit": "portion"
     }
   ],
-  "requests": {}
+  "requests": {
+    "0cbfac2c-bbaa-464a-b5a4-99882dbdf6b8": {
+      "result": {
+        "id": "947cdcdf-374e-4c96-b061-9107b8baaf9b",
+        "type": "sale",
+        "method": "Cash",
+        "date": "2026-12-12",
+        "customer": "",
+        "name": "Vienna kota",
+        "qty": 1,
+        "productId": "117b14d9-9fbc-4410-b66c-bfc219c47aca",
+        "amount": 27,
+        "cost": 14.5
+      },
+      "at": 1797081907445
+    },
+    "4b53a1b5-a18c-4796-977b-5a66326217cf": {
+      "result": {
+        "id": "a04b87c2-ff78-4846-84a2-e2696666eef0",
+        "type": "sale",
+        "method": "Cash",
+        "date": "2026-12-12",
+        "customer": "",
+        "name": "Polony, cheese & special kota",
+        "qty": 1,
+        "productId": "66a0abf9-a551-461b-9c0c-1ef622520ca5",
+        "amount": 25,
+        "cost": 18
+      },
+      "at": 1797082156791
+    }
+  }
 }

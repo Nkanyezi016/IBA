@@ -82,7 +82,7 @@ const ui = {
   sfilter: 'all', ssearch: '', hfilter: 'all',
   shop: { when: 'tomorrow', day: '', budget: '', targets: {} }, shopData: null, shopLoading: false, shopFailed: false,
   history: null, historyLoading: false, busy: false,
-  chatLang: 'en', draft: '', ai: null
+  chatLang: 'auto', draft: '', transcript: '', ai: null, transcriptLang: 'auto'
 };
 
 function toast(msg) {
@@ -238,7 +238,7 @@ function homeView() {
   const payMax = Math.max(1, ...pay.map(p => p.v));
   return `
   <section class="hero"><div><div class="eyebrow">${esc(dateLabel)}</div><h1>${greet}!</h1><p>Here's how your business is doing today.</p>
-    <div class="actions"><button class="primary" data-go="money" data-scroll="quicksale">${t('recordSale')}</button><button class="secondary" data-go="assistant">Talk to IBA →</button></div></div></section>
+    <div class="actions"><button class="secondary" data-go="assistant">Talk to IBA →</button></div></div></section>
   <div class="grid five section">
     ${metric("Today's sales", tt.sales, tt.sales ? 'Including credit sales' : 'No sales recorded yet')}
     ${metric(t('profit'), tt.profit, tt.missing ? 'Some food costs not known' : 'After food costs and expenses')}
@@ -398,7 +398,7 @@ function moneyView() {
     '<div class="actions"><button class="secondary" data-go="records">Financial records →</button></div>') +
   `<div class="grid section">${metric('Sales', all.sales, 'All recorded sales')}${metric('Money received', all.paid, 'Cash, card and EFT')}${metric('Estimated profit', all.profit, all.missing ? 'Some food costs not known' : 'After food costs and expenses')}${metric('Outstanding credit', all.debt, 'Still to collect', true)}</div>
   <section class="panel section" id="quicksale"><div class="sectionhead"><h3>Record</h3><span class="muted">Quick sale or a new record</span></div>
-    <div class="actions">${state.products.filter(p => !p.archived).map(p => `<button class="pill ${ui.quick === p.id ? 'active' : ''}" data-quick="${p.id}">${esc(p.name)} · ${money(p.price)}</button>`).join('')}<button class="pill ${ui.txf ? 'active' : ''}" data-add="1">+ New record</button></div>
+    <div class="actions">${state.products.filter(p => !p.archived).map(p => `<button class="pill ${ui.quick === p.id ? 'active' : ''}" data-quick="${p.id}">${esc(p.name)} · ${money(p.price)}</button>`).join('')}<button class="pill ${ui.txf ? 'active' : ''}" data-add="1">+ New record</button>${state.products.some(p => p.name === 'Everything kota') ? '' : '<button class="pill" data-demo-menu="1">Add Skhambane menu (demo)</button>'}</div>
     ${ui.quick ? quickForm() : ''}${ui.txf ? txForm() : ''}</section>
   <div class="grid two section"><div class="panel"><h3>Credit book</h3>${creditRows()}</div>${profitPanel(all)}</div>
   <section class="panel section"><div class="sectionhead"><h3>Transaction history</h3><input id="search" aria-label="Search transactions" placeholder="Search records" value="${esc(ui.search)}" style="max-width:240px"></div>
@@ -448,18 +448,30 @@ async function removeTx(id) {
 /* ---------- page: Assistant (same server operations as the forms) ---------- */
 function pendingCard() {
   const p = ui.pending;
-  return `<div class="bubble assistant"><b>Review proposed entry</b><p>${esc(label(p.type))} · ${money(p.amount)} · ${esc(p.name)} · ${esc(p.method)}${p.customer ? ' · ' + esc(p.customer) : ''}</p>
-    ${p.cost == null && p.type === 'sale' ? '<p>Food cost is not known for this sale, so profit for it is incomplete.</p>' : ''}
+  if (p.batch) return `<div class="bubble assistant"><b>Review proposed batch</b><p>${p.batches} batch(es) of ${esc(p.productName)}</p><p class="muted">Ingredients for the batches come off your stock when you confirm. Nothing is saved until you confirm.</p><div class="actions"><button class="primary" data-confirm="1">${t('confirm')}</button><button class="secondary" data-reject="1">${t('cancel')}</button></div></div>`;
+  if (p.multi) {
+    return `<div class="bubble assistant"><b>Review proposed entries</b>${p.items.map((it,i)=>`<p>${i+1}. ${esc(label(it.type))} · ${esc(it.name)} · ${money(it.amount)} · ${esc(it.method)}</p>`).join('')}
+      <p class="muted">Nothing is saved until you confirm.</p>
+      <div class="actions"><button class="primary" data-confirm="1">${t('confirm')}</button><button class="secondary" data-reject="1">${t('cancel')}</button></div></div>`;
+  }
+  const totalLine = p.qty ? `<p>Quantity: ${p.qty} · Unit price: R${p.unitPrice} · Total: <b>${money(p.amount)}</b></p>` : '';
+  return `<div class="bubble assistant"><b>Review proposed entry</b><p>${esc(label(p.type))} · ${esc(p.name)} · ${money(p.amount)}${p.method ? ' · '+esc(p.method) : ''}${p.customer ? ' · ' + esc(p.customer) : ''}</p>
+    ${totalLine}
+    ${p.cost == null && p.type === 'sale' ? '<p class="muted">Food cost is not known for this sale yet, so profit may be incomplete until ingredients are priced.</p>' : ''}
+    <p class="muted">Nothing is saved until you confirm.</p>
     <div class="actions"><button class="primary" data-confirm="1">${t('confirm')}</button><button class="secondary" data-reject="1">${t('cancel')}</button></div></div>`;
 }
 function assistantView() {
   const msgs = ui.chat.length ? ui.chat : [{ role: 'assistant', text: 'Dumela! Try “sale R120 cash”, “expense R50 transport”, “credit R40 for Thabo”, “I made 2 batches of Standard kota”, or ask about profit, credit, stock or your busiest day.' }];
-  return hero('Your business companion', 'Just tell me what happened.', 'Record sales, expenses, credit and batches, or ask what to do next. Ask in English or isiZulu, by typing or by voice.') +
+  return hero('Your business companion', 'Just tell me what happened.', 'Record sales, expenses, credit and batches, or ask what to do next. Record sales, expenses and stock, or ask for financial guidance. Type or speak in English, Sesotho, or both.') +
   `<section class="panel section"><div class="sectionhead"><div><h3>Talk to IBA<span style="color:var(--pink)">.</span></h3><p>${esc(aiNote())}</p></div><span class="tag pink">Demo</span></div>
     <div class="actions">${[['My profit today', 'How much profit did I make today?'], ['Shopping advice', 'What should I buy?'], ['My credit', 'How much am I owed?'], ['Busiest day', 'When do I sell the most?']].map(([l, p]) => `<button class="pill" data-prompt="${esc(p)}">${l}</button>`).join('')}</div>
     <div class="chat" aria-live="polite">${msgs.map(x => `<div class="bubble ${x.role}">${esc(x.text)}${x.alt ? `<br><small class="muted">${esc(x.alt)}</small>` : ''}</div>`).join('')}${ui.pending ? pendingCard() : ''}</div>
-    <p><label>Language <select id="chatlang" aria-label="Language for typing and voice">${[['en', 'English'], ['zu', 'isiZulu']].map(([v, l]) => `<option value="${v}" ${ui.chatLang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></p><form id="chatForm" class="chatbox"><button class="mic ${ui.recording ? 'recording' : ''}" type="button" id="mic" aria-label="${ui.recording ? 'Stop' : 'Start'} voice recording">${ui.recording ? '■' : '🎙'}</button><input name="message" required value="${esc(ui.draft || '')}" placeholder="Type in English or isiZulu…" aria-label="Message"><button class="primary">Send</button></form>
-    <p>${ui.recording ? 'Recording… press stop when finished.' : 'Press the microphone, speak, then press stop. The words appear in the box so you can check them before sending.'}</p>${ui.audio ? `<audio controls src="${ui.audio}"></audio>` : ''}</section>`;
+        <p><label>Language / Puo <select id="chatlang" aria-label="Language for typing and voice">${[['auto','Automatic / Iketsahalle'], ['en','English'], ['st','Sesotho']].map(([v, l]) => `<option value="${v}" ${ui.chatLang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></p>
+    ${ui.transcript ? `<div class="panel note"><p><b>Transcription / Mongolo</b> <small class="muted">(edit before sending)</small></p><textarea id="transcriptBox" rows="2" aria-label="Transcription preview">${esc(ui.transcript)}</textarea><div class="actions"><button class="secondary" type="button" data-use-transcript="1">Use transcription</button><button class="link" type="button" data-clear-transcript="1">Clear</button></div></div>` : ''}
+    <form id="chatForm" class="chatbox"><button class="mic ${ui.recording ? 'recording' : ''}" type="button" id="mic" aria-label="${ui.recording ? 'Stop' : 'Start'} voice recording">${ui.recording ? '&#9632;' : MIC_SVG}</button><input name="message" id="chatInput" required value="${esc(ui.draft || '')}" placeholder="Type a message / Ngola molaetsa..." aria-label="Message"><button class="primary">Send</button></form>
+    <p>${ui.recording ? 'Recording... press stop when finished.' : 'Tap the microphone to speak. Your words appear for review before sending. Audio is sent to the configured transcription service only when you record.'}</p>
+    ${ui.audio ? `<audio controls src="${ui.audio}"></audio>` : ''}</section>`;
 }
 function batchRequest(text) {
   const q = text.toLowerCase();
@@ -492,7 +504,33 @@ function answer(text) {
     const low = state.stock.filter(stockLow);
     return low.length ? `These need restocking: ${low.map(x => x.name).join(', ')}. Open Stock → Shopping List for quantities.` : 'Nothing is marked low. Do a quick stock check to be sure.';
   }
-  const amt = text.match(/r\s*(\d+(?:[.,]\d{1,2})?)/i);
+    // Sesotho/mixed quick parsing
+  const stSale = (()=>{
+    const m = q.match(/(?:rekisitse|sold)\s+(?:di|li|a|le|me)?\s*([a-z\u00C0-\u017F' -]+?)\s+(?:tse|ya|a)?\s*(\d+)\s+(?:ka|for|at)\s*r?\s*(\d+(?:[.,]\d+)?)/i);
+    if (m) { const name=m[1].trim().replace(/^(di|li|me|a|le)\s+/,''); const qty=Number(m[2]); const unit=Number(m[3].replace(',','.')); return {name,qty,unit,amount:r2(qty*unit)}; }
+    const m2 = q.match(/(?:sold)\s+(\d+)\s+([a-z\u00C0-\u017F' -]+?)\s+(?:for|at)\s*r?\s*(\d+(?:[.,]\d+)?)(?:\s*each)?/i);
+    if (m2){ const qty=Number(m2[1]); const unit=Number(m2[3].replace(',','.')); return {name:m2[2].trim(),qty,unit,amount:r2(qty*unit)}; }
+    return null;
+  })();
+  if (stSale && /(rekisitse|sold)/.test(q)) {
+    const product = productIn(stSale.name) || productIn(text);
+    ui.pending = { type:'sale', name: product ? product.name : (stSale.name||'Sale'), amount: stSale.amount, qty: stSale.qty, unitPrice: stSale.unit, method:'Cash', customer:'', date: today(), productId: product ? product.id : null, product: product||null };
+    return `I found a sale: ${stSale.qty} x ${product?product.name:stSale.name} at R${stSale.unit} each = R${money(stSale.amount).replace('R','')}. Please confirm before saving.`;
+  }
+  const expMatches = [...text.matchAll(/([A-Za-z\u00C0-\u017F' -]{2,40}?)\s+ka\s*R?\s*(\d+(?:[.,]\d+)?)/gi)].map(m=>({name:m[1].replace(/.*\b(ke|rekile|bought|and|le)\b\s*/i,'').trim(), amount:Number(m[2].replace(',','.'))})).filter(x=>x.name && x.amount>0 && !/rekisitse|sold/i.test(x.name));
+  if (expMatches.length > 1 && /(rekile|bought|expense|spent)/i.test(q)) {
+    ui.pending = { multi:true, items: expMatches.map(x=>({type:'expense', name:x.name.slice(0,100), amount:r2(x.amount), method:'Cash', customer:'', date:today()})) };
+    return 'I found these expenses. Please review and confirm before saving.';
+  }
+  if (/ke entse phaello e kae bekeng|profit.*week|week.*profit|bekeng/.test(q) && /phaello|profit/.test(q)) {
+    const wk = totals(state.tx.filter(x=>x.date >= addDays(today(), -6)));
+    return `This week (last 7 days): sales ${money(wk.sales)}, recorded costs ${money((wk.cost||0)+wk.expenses)}, estimated profit ${wk.profit==null?'not known yet (some food costs missing)':money(wk.profit)}. ${wk.missing?'Some sales are missing food costs.':''}`;
+  }
+  if ((/today|kajeno/.test(q)) && /phaello|profit/.test(q) && !/r\s*\d/i.test(text)) {
+    const tt = totals(state.tx.filter(x=>x.date===today()));
+    return `Today's sales are ${money(tt.sales)} and estimated profit is ${tt.profit==null?'not known yet':money(tt.profit)}.`;
+  }
+const amt = text.match(/r\s*(\d+(?:[.,]\d{1,2})?)/i);
   if (!amt) return 'I can record a sale, expense, credit or repayment if you include an amount, e.g. “sale R120 cash”. You can also say “I made 2 batches of Standard kota”. Otherwise ask about profit, credit, stock or busy days.';
   const amount = Number(amt[1].replace(',', '.'));
   let type = null;
@@ -538,17 +576,47 @@ async function confirmPending() {
   if (!p || ui.busy) return;
   ui.busy = true;
   try {
-    if (p.productId) await act('POST', '/api/sales', { productId: p.productId, qty: 1, amount: p.amount, method: p.method, customer: p.customer, date: p.date });
-    else await act('POST', '/api/transactions', { type: p.type, name: p.name, amount: p.amount, method: p.method, customer: p.customer, date: p.date });
-    ui.pending = null;
-    ui.chat.push({ role: 'assistant', text: 'Saved. Your records are updated.' });
+    if (p.batch) {
+      await act('POST', '/api/batches', { productId: p.productId, batches: p.batches, date: today() });
+      ui.pending = null;
+      ui.chat.push({ role: 'assistant', text: `Recorded ${p.batches} batch(es) of ${p.productName}. Ingredients have been taken off your stock.` });
+    } else if (p.multi) {
+      for (const it of p.items) await act('POST', '/api/transactions', { type: it.type, name: it.name, amount: it.amount, method: it.method, customer: it.customer, date: it.date });
+      ui.pending = null;
+      ui.chat.push({ role: 'assistant', text: 'Saved all entries. Your records are updated.' });
+    } else if (p.productId) {
+      await act('POST', '/api/sales', { productId: p.productId, qty: p.qty || 1, amount: p.amount, method: p.method || 'Cash', customer: p.customer||'', date: p.date || today() });
+      ui.pending = null;
+      ui.chat.push({ role: 'assistant', text: 'Thekiso e bolokiloe. / Sale saved. Your records are updated.' });
+    } else {
+      await act('POST', '/api/transactions', { type: p.type, name: p.name, amount: p.amount, method: p.method, customer: p.customer, date: p.date || today() });
+      ui.pending = null;
+      ui.chat.push({ role: 'assistant', text: 'E bolokiloe. / Saved. Your records are updated.' });
+    }
   } catch (e) {
     ui.chat.push({ role: 'assistant', text: 'Not saved: ' + e.message });
   } finally { ui.busy = false; }
   render();
 }
+// Browser speech recognition: used when the server has no speech key. Nothing is recorded or uploaded by IBA.
+function browserSpeechAvailable() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+function startBrowserSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const rec = new SR();
+  rec.lang = ui.chatLang === 'st' ? 'st-ZA' : 'en-ZA';
+  rec.interimResults = false; rec.continuous = false;
+  let text = '';
+  rec.onresult = e => { text = Array.from(e.results).map(r => r[0].transcript).join(' ').trim(); };
+  rec.onerror = e => { text = ''; toast('Browser voice input stopped (' + e.error + '). Type the message instead.'); };
+  rec.onend = () => { ui.recording = false; ui.recognizer = null; if (text) { ui.draft = text; ui.transcript = text; toast('Transcription ready. Review or edit it, then Send.'); } render(); };
+  ui.recognizer = rec; ui.recording = true;
+  try { rec.start(); render(); } catch { ui.recording = false; ui.recognizer = null; toast('Browser voice input could not start. Type the message instead.'); render(); }
+}
 async function toggleRecording() {
+  if (ui.recording && ui.recognizer) { ui.recognizer.stop(); return; }
   if (ui.recording) { ui.recorder.stop(); ui.recording = false; render(); return; }
+  if (!(ui.ai && ui.ai.transcribe) && browserSpeechAvailable()) { startBrowserSpeech(); return; }
+  if (!(ui.ai && ui.ai.transcribe)) { toast('Voice input is not available in this browser. Use Chrome or Edge, or type the message.'); return; }
   try {
     ui.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const chunks = [], rec = new MediaRecorder(ui.stream);
@@ -1030,6 +1098,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if ('go' in a) { if (a.stab) ui.stockTab = a.stab; return openPage(a.go); }
+  if ('demoMenu' in a) { const r = await act('POST', '/api/demo-menu', {}); toast(`Menu added: ${r.products} products, ${r.ingredients} ingredients.`); return render(); }
   if ('add' in a) { ui.txf = { data: {} }; ui.quick = null; ui.scrollTo = 'quicksale'; return openPage('money'); }
   if ('scroll' in a) { ui.scrollTo = a.scroll; return openPage('money'); }
   if ('close' in a) { ui.txf = null; return render(); }
@@ -1041,7 +1110,9 @@ document.addEventListener('click', async e => {
   if ('qcancel' in a) { ui.quick = null; return render(); }
   if ('prompt' in a) return sendChat(a.prompt);
   if ('confirm' in a) return confirmPending();
-  if ('reject' in a) { ui.pending = null; ui.chat.push({ role: 'assistant', text: 'Cancelled. No records changed.' }); return render(); }
+  if ('reject' in a) { ui.pending = null; ui.chat.push({ role: 'assistant', text: 'Cancelled. No records changed. / E hlakotswe.' }); return render(); }
+  if ('useTranscript' in a) { ui.draft = (document.getElementById('transcriptBox')||{}).value || ui.transcript || ui.draft; ui.transcript=''; return render(); }
+  if ('clearTranscript' in a) { ui.transcript=''; return render(); }
   if ('rperiod' in a) return setPeriod(a.rperiod);
   if ('print' in a) return window.print();
   // Stock page
@@ -1101,6 +1172,7 @@ document.addEventListener('change', e => {
   if (el.id === 'chatlang') { ui.chatLang = el.value; return render(); }
   if (el.name === 'when' && el.closest('#shopform')) { ui.shop.when = el.value; loadShoppingSafe(); }
 });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'chatInput') ui.draft = e.target.value; });
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'search') {
@@ -1149,64 +1221,76 @@ async function init() {
 }
 init();
 
-/* ---------- AI: chat in English or isiZulu, voice input, and the status note ---------- */
+/* ---------- AI: understanding messages, chat in English or Sesotho, voice input, and the status note ---------- */
+const MIC_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 function aiNote() {
-  if (!ui.ai) return 'Checking which smart features are on…';
-  if (ui.ai.advice) return `Smart answers are on (${ui.ai.model}).${ui.ai.translate ? ' isiZulu uses translation.' : ' isiZulu needs the translation service.'}`;
-  return 'Smart answers are off on this server, so simple answers are used. Recording transactions still works.';
+  if (!ui.ai) return 'Checking which smart features are available...';
+  const st = ui.ai.speech && ui.ai.speech.st ? ui.ai.speech.st : 'st-ZA';
+  if (ui.ai.advice) return `Smart answers: on (${ui.ai.model}). Translation: ${ui.ai.translate ? 'on' : 'off'}. Voice: ${ui.ai.transcribe ? 'server ('+st+')' : (browserSpeechAvailable() ? 'this browser' : 'off')}. Confirm before saving.`;
+  return `Smart answers are off. Simple local answers and transaction capture still work. Voice: ${ui.ai.transcribe ? 'server ('+st+')' : (browserSpeechAvailable() ? 'this browser' : 'off')}.`;
 }
 // Record-style messages (an amount, or a batch) go through the same operations as the forms.
 const isRecordText = en => /\bR\s*\d/i.test(en) || !!batchRequest(en);
 
-// Translates assistant messages added since `from` into isiZulu, keeping the English underneath.
-async function addZuluReplies(from) {
+// Translates assistant messages added since `from` into Sesotho, keeping the English underneath.
+async function addSesothoReplies(from) {
   for (let i = from; i < ui.chat.length; i++) {
     const m = ui.chat[i];
     if (m.role !== 'assistant' || m.alt) continue;
     try {
-      const r = await call('POST', '/api/ai/translate', { text: m.text, from: 'en', to: 'zu' });
+      const r = await call('POST', '/api/ai/translate', { text: m.text, from: 'en', to: 'st' });
       m.alt = m.text; m.text = r.text;
     } catch (e) {
-      m.alt = m.text; m.text = m.text + ' (isiZulu translation not available: ' + e.message + ')';
+      m.alt = m.text; m.text = m.text + ' (Sesotho translation not available: ' + e.message + ')';
     }
   }
 }
 
+function detectLang(text){
+  const q = String(text||'').toLowerCase();
+  const stHits = (q.match(/\b(ke|hae|reka|rekisitse|rekile|phaello|bekeng|kahoo|makoenya|oli|phofo|litara|tjhelete|e kae|joang|ka|le|hona|kajeno|bakae)\b/g)||[]).length;
+  const enHits = (q.match(/\b(i|sold|bought|profit|today|week|how|much|stock|buy|sell|spent|expense|for|each)\b/g)||[]).length;
+  if (stHits > enHits) return 'st';
+  if (enHits > stHits) return 'en';
+  return ui.chatLang === 'st' ? 'st' : 'en';
+}
 async function sendChat(text) {
   text = (text || '').trim();
   if (!text || ui.busy) return;
-  const lang = ui.chatLang;
-  ui.draft = '';
-  let en = text;
-  if (lang === 'zu') {
-    if (!ui.ai || !ui.ai.translate) {
-      ui.chat.push({ role: 'user', text });
-      ui.chat.push({ role: 'assistant', text: 'isiZulu needs the translation service on the server. Ask the owner to add GOOGLE_API_KEY. You can type in English for now.' });
-      return render();
-    }
-    try { en = (await call('POST', '/api/ai/translate', { text, from: 'zu', to: 'en' })).text; }
-    catch (e) { ui.chat.push({ role: 'user', text }); ui.chat.push({ role: 'assistant', text: e.message }); return render(); }
-  }
-  if (isRecordText(en)) {
-    const before = ui.chat.length;
-    await sendRules(en, text);
-    if (lang === 'zu') { ui.busy = true; try { await addZuluReplies(before); } finally { ui.busy = false; } }
-    ui.chat = ui.chat.slice(-30);
-    return render();
-  }
+  ui.draft = ''; ui.transcript = '';
   ui.chat.push({ role: 'user', text });
-  ui.busy = true;
-  render();
+  if (ui.pending) { ui.chat.push({ role: 'assistant', text: 'Please confirm or cancel the entry above first.' }); ui.chat = ui.chat.slice(-30); return render(); }
+  ui.busy = true; render();
   try {
-    if (ui.ai && ui.ai.advice) {
-      const r = await call('POST', '/api/ai/chat', { message: text, lang });
-      ui.chat.push({ role: 'assistant', text: r.reply, alt: r.english || null });
+    if (ui.ai && ui.ai.understand) {
+      // Claude reads the message (English, Sesotho or mixed) and proposes a record. Nothing is saved here.
+      const r = await call('POST', '/api/ai/extract', { message: text, date: today() });
+      if (r.proposal) {
+        ui.pending = r.proposal.batch
+          ? { batch: true, productId: r.proposal.productId, productName: r.proposal.productName, batches: r.proposal.batches }
+          : r.proposal;
+        ui.chat.push({ role: 'assistant', text: 'I found this. Check it, then confirm to save. Nothing is saved yet.' });
+      } else if ((r.intent === 'record' || r.intent === 'batch') && r.questions && r.questions.length) {
+        ui.chat.push({ role: 'assistant', text: r.questions.join(' ') });
+      } else {
+        const c = await call('POST', '/api/ai/chat', { message: text, lang: ui.chatLang });
+        ui.chat.push({ role: 'assistant', text: c.reply, alt: c.english || null });
+        if (c.note) ui.chat.push({ role: 'assistant', text: c.note });
+      }
     } else {
-      ui.chat.push({ role: 'assistant', text: answer(en) });
-      if (lang === 'zu') await addZuluReplies(ui.chat.length - 1);
+      // Simple local rules when the smart service is off
+      const req = batchRequest(text);
+      if (req && req.product) {
+        ui.pending = { batch: true, productId: req.product.id, productName: req.product.name, batches: req.count };
+        ui.chat.push({ role: 'assistant', text: 'I found this batch. Check it, then confirm to save.' });
+      } else {
+        ui.chat.push({ role: 'assistant', text: answer(text) });
+      }
     }
   } catch (e) {
-    ui.chat.push({ role: 'assistant', text: e.message + ' You can still record entries with the Record buttons, or ask a simpler question.' });
+    const local = answer(text);
+    ui.chat.push({ role: 'assistant', text: 'Smart service unavailable: ' + e.message });
+    ui.chat.push({ role: 'assistant', text: local });
   } finally { ui.busy = false; }
   ui.chat = ui.chat.slice(-30);
   render();
@@ -1218,10 +1302,12 @@ function transcribeAudio(blob, mime) {
   reader.onloadend = async () => {
     const audio = String(reader.result || '').split(',')[1] || '';
     try {
-      const r = await call('POST', '/api/ai/transcribe', { audio, mime, lang: ui.chatLang });
-      ui.draft = r.text || '';
-      toast(r.text ? 'Check the words, then press Send.' : 'Nothing was heard. Try again, closer to the microphone.');
-    } catch (e) { toast(e.message); }
+      const lang = ui.chatLang;
+      const r = await call('POST', '/api/ai/transcribe', { audio, mime, lang });
+      ui.transcript = r.text || '';
+      ui.draft = r.text || ui.draft;
+      toast(r.text ? (r.note || 'Transcription ready. Review or edit it, then Send.') : 'Nothing was heard. Try again or type your message.');
+    } catch (e) { toast(e.message + ' You can type the message instead.'); }
     render();
   };
   reader.readAsDataURL(blob);

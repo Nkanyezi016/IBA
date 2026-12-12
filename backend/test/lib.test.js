@@ -299,3 +299,17 @@ test('the demo seed is valid and gives a complete records picture', () => {
   assert.equal(rec.costKnown, true);
   for (const x of s.stock) if (x.tracking !== 'approx') assert.ok(x.onHand >= 0, `${x.name} is not negative`);
 });
+
+test('Skhambane demo menu adds products once and deducts every ingredient of a kota', () => {
+  const s = L.seed();
+  const ev = s.products.find(p => p.name === 'Everything kota');
+  assert.ok(ev, 'menu product exists in the demo');
+  assert.equal(ev.price, 50);
+  assert.deepEqual(L.addDemoMenu(s), { ingredients: 0, products: 0 }, 'loading again adds nothing');
+  const before = Object.fromEntries(s.stock.map(x => [x.name, x.onHand]));
+  L.recordSale(s, { productId: ev.id, qty: 2, method: 'Cash', date: L.today() });
+  for (const name of ['Lengola (bread roll)', 'Achaar (relish)', 'Slap chips', 'Polony', 'Eggs', 'Burger patty']) {
+    const now = s.stock.find(x => x.name === name).onHand;
+    assert.equal(before[name] - now, 2, name + ' used once per kota');
+  }
+});
