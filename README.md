@@ -2,80 +2,35 @@
 # Intelligent Business Assistant for Township Food Entrepreneurs
 
 **Samsung Innovation Internship — 2027 Intake**
- 
+
 **Developer:** Nkanyezi Happy-Angel Mtimkulu
 
-**Status:** Working prototype: five-page app, Node.js backend, and an AI assistant that needs API keys (see below).
+IBA is a financial assistant for small food businesses in South African townships. An owner records sales, expenses, credit and ingredient purchases on a phone, by typing or speaking in English or Sesotho. IBA then answers the questions that matter: did I make a profit, who owes me money, what must I buy for tomorrow, and what can I expect next week.
 
-## Run locally
+**Status:** working MVP. All automated tests pass. Live answers from Claude and real Sesotho speech have not been tested yet, because that needs keys and recordings ([checks to do by hand](docs/MANUAL_CHECKS.md)). The Sesotho text is a first draft that a fluent speaker must review ([how to review](docs/SESOTHO_REVIEW.md)).
 
-### What you need
+## Start IBA
 
-- **Node.js 18 or newer** (download from nodejs.org, LTS version). Check with `node --version`.
-- No npm packages to install. IBA uses only the built-in Node.js libraries.
-- A browser: **Chrome or Edge** recommended (voice input works best there).
+You need **Node.js 22.13 or newer** (24 LTS is best) and a browser. Check with `node --version`. There are no packages to install.
 
-### Start the app
+1. Open a terminal in the `IBA` folder.
+2. Run `npm start`.
+3. Open http://localhost:3000.
+4. Create a business, or press **Try the demo** for a made-up kota shop with eight weeks of records.
 
-1. Download or unzip the project and open a terminal in the `IBA` folder (the one that contains `backend` and `frontend`).
-2. Start the server:
+Stop the server with Ctrl + C. The commands are the same on Windows and Linux.
 
-   ```bash
-   node backend/server.js
-   ```
+To use another port, copy the settings file and change `PORT` in it:
 
-   You should see `IBA running at http://localhost:3000`.
-3. Open **http://localhost:3000** in your browser.
-4. To stop the server, press `Ctrl + C` in the terminal.
-
-To use a different port, set `PORT` first, for example `PORT=8080 node backend/server.js` (Windows PowerShell: `$env:PORT=8080; node backend/server.js`).
-
-The first run creates the demo data file at `backend/data/iba.json`. Your records stay on this computer. Use **Reset demo** in the footer to restore the demo; IBA keeps a backup of the old data first.
-
-### Run the tests
-
-```bash
-npm test
-```
-
-All tests should pass. This uses Node's built-in test runner and needs no internet or API keys.
-
-### Turn on the AI features (optional)
-
-Without keys, IBA still records sales, expenses, credit and stock, shows the dashboards, and answers a few simple questions with built-in rules.
-
-To turn on the AI, set these **on the server** (never in the frontend files, and never commit them to git):
-
-| Variable | What it enables |
+| Windows PowerShell | Linux and macOS |
 |---|---|
-| `ANTHROPIC_API_KEY` | Smart understanding of typed and spoken messages, and answers and advice from your records. |
-| `IBA_AI_MODEL` | Claude model name, default `claude-sonnet-5-5`. |
-| `GOOGLE_API_KEY` | Server speech-to-text and Sesotho/English translation (Google Cloud, needs billing enabled). |
-| `IBA_SPEECH_LANG_ST` | Sesotho speech code, default `st-ZA`. Google's Sesotho support varies by region and model. |
+| `Copy-Item .env.example .env` | `cp .env.example .env` |
 
-`.env.example` lists these. The server reads variables from its environment; it does not read `.env` by itself. Set them before starting:
+`npm start` reads `.env` by itself. Restart the server after a change.
 
-- **macOS / Linux:** `export ANTHROPIC_API_KEY="your-key"` then `node backend/server.js`
-- **Windows PowerShell:** `$env:ANTHROPIC_API_KEY="your-key"` then `node backend/server.js`
-- **Keep them in a file:** on Node 20.6 or newer, run `node --env-file=.env backend/server.js` after copying `.env.example` to `.env`.
+## The problem
 
-Check what is on: open **http://localhost:3000/api/ai/status** in your browser. `advice` and `understand` show whether Claude is set up; `transcribe` shows the server voice service.
-
-Without `GOOGLE_API_KEY`, the microphone uses your browser's built-in speech recognition (Chrome or Edge). IBA does not record or store audio in that case, but the browser sends the speech to its own service.
-
-### Troubleshooting
-
-- **Port already in use:** another program is using port 3000. Stop it or use `PORT=8080`.
-- **Microphone does not work:** open the app at `http://localhost:3000` (not an IP address), or use HTTPS, and allow microphone access.
-- **Assistant gives the same answer to every question:** the Claude key is not set, so only simple built-in rules run. Set `ANTHROPIC_API_KEY`, restart the server, and check `/api/ai/status`.
-- **Voice says it is not set up:** set `GOOGLE_API_KEY`, or use Chrome/Edge for browser speech recognition.
-- **Smart service unavailable:** the message after it shows the provider's reason (the key is never shown).
-
-## Overview
-
-IBA is a mobile-first financial assistant for small and informal food entrepreneurs in South African townships. It aims to make everyday financial management accessible through simple bookkeeping, practical recommendations and a conversational assistant that can eventually understand spoken English and Sesotho. Ingredient tracking supports financial and purchasing decisions rather than being the main purpose of the product.
-
-## Problem discovery
+Small food entrepreneurs may struggle to understand their financial position when sales, expenses, ingredient purchases and customer debts are recorded inconsistently. Complicated bookkeeping and exact ingredient measurements can introduce more work into already busy routines. IBA seeks to reduce that friction and help owners make informed decisions about spending, pricing, credit and stock.
 
 ### My experience
 
@@ -100,72 +55,186 @@ The following published sources provide a starting point for understanding the w
 
 The initial online questionnaire received no responses. Current primary evidence consists of my personal experience and my cousin's initial feedback. Further interviews and testing are required; published research does not replace the internship's primary validation requirements. Source links are carried forward from the research draft and should be checked against the original publications before submission.
 
-## Problem statement
+## Who it is for
 
-Small food entrepreneurs may struggle to understand their financial position when sales, expenses, ingredient purchases and customer debts are recorded inconsistently. Complicated bookkeeping and exact ingredient measurements can introduce more work into already busy routines. IBA seeks to reduce that friction and help owners make informed decisions about spending, pricing, credit and stock.
+Kota sellers, home bakers, takeaways, street food vendors, caterers and other small food businesses. Many owners work alone, on a phone, with little time and expensive data.
 
-## Proposed solution
+## What IBA does
 
-IBA brings together three capabilities:
+Help with money comes first. Ingredient tracking is there to get the costs and the shopping right.
 
-1. **Financial management:** sales, expenses, payment methods, credit, repayments, estimated profit and financial insights.
-2. **Conversational business agent:** planned English and Sesotho speech transcription and natural-language understanding, with confirmed actions that record transactions and recommendations grounded in actual records.
-3. **Flexible ingredient tracking:** familiar units, approximate stock levels and optional portion yields to help estimate costs and plan purchases.
+| Page | What the owner can do |
+|---|---|
+| **Home** | See today's sales, estimated profit, money owed and what needs attention |
+| **Money** | Record sales, expenses, credit and repayments. See profit and money movement. Open the financial records for a period and download them as CSV |
+| **Assistant** | Type or speak a question or a sale, in English, Sesotho or a mix |
+| **Stock** | Ingredients, purchases, products with recipes, batches, stock checks and a shopping list within a budget |
+| **Insights** | The sales estimate for next week, what to prepare tomorrow, the busiest day and the best-earning food |
 
-The intended users include kota sellers, home bakers, takeaways, street food vendors, caterers and other small food businesses. The interface is intentionally limited to five pages: Home, Money, Assistant, Stock and Insights.
-
-## AI assistant (implemented)
-
-- **Languages:** English and Sesotho UI language toggle, Sesotho/English/mixed message handling, automatic language detection option.
-- **Voice without a Google key:** the microphone uses the browser's built-in speech recognition (Chrome or Edge). No audio is recorded or uploaded by IBA, but the browser sends the audio to its own speech service. Sesotho in the browser depends on the browser supporting `st-ZA`; otherwise it may fail or use English. Check the words before sending.
-- **Voice with `GOOGLE_API_KEY`:** Browser microphone recording (MediaRecorder; Chrome/Android WebM-Opus, Safari MP4 is not supported by the speech service) -> backend `/api/ai/transcribe` -> transcript is put into the editable message box -> user sends or edits first. In Automatic mode the speech service is asked for English and Sesotho; if Sesotho is rejected it retries English-only and shows a note.
-- **Natural-language records:** `/api/ai/extract` turns a typed or transcribed message into a proposed sale, expense, customer credit/repayment or batch. It never writes. The card shows the proposal; nothing is saved until the owner confirms. Missing details (product, quantity, amount, customer) are asked for instead of guessed.
-- **Questions:** `/api/ai/chat` answers from real IBA data (sales, profit, expenses, debts, stock, busy days). Pricing guidance uses the recorded food cost; if a cost is unknown the answer says so.
-- **Intent/action flow:** with AI understanding on, Claude extracts the intent (English, Sesotho or mixed). The proposal goes through the same validation as the rest of IBA. Built-in rules are the fallback when AI is off; they only understand simple questions. Saving happens only after explicit confirmation through the existing validated transaction endpoints.
-- **Language:** the Language select (Automatic / English / Sesotho) controls typing and voice. Sesotho answers are translated with Google when `GOOGLE_API_KEY` is set; the English original is shown underneath. Google Translation supports Sesotho (`st`). Google Speech-to-Text Sesotho (`st-ZA`) availability depends on region and model; verify it before relying on it.
-- **Financial answers:** deterministic calculations come from existing backend logic (`backend/lib.js`/analysis). AI responses are constrained to provided business data; missing/unknown values are reported as unknown.
-- **Safety:** no frontend API keys, request validation, no silent transaction writes, confirmation before save, no fabricated save success, duplicate-submit protection via request IDs on write endpoints.
-- **Privacy:** audio is sent to backend only when user records for transcription; raw recordings are not stored by IBA server.
-
-## Demo menu (Skhambane)
-
-The demo includes a township takeaway menu: 11 kota (each with lengola, achaar and slap chips plus the fillings) and 8 extras, with the printed prices. Costs and stock are fictional. Each kota is one product (for example "Vienna, cheese & special kota"), so each sale deducts its own ingredients.
-
-- New or reset demo data includes the menu.
-- Existing data: use **Add Skhambane menu (demo)** in the Record section on the Money page. It only adds what is missing and never changes or removes existing items or sales.
-- The printed "Vienna, cheese & special" price was written over (R38 crossed out, R30 written). R30 is used; change it in the Stock page if it is wrong.
-
-## Financial conventions
+### How the money is counted
 
 Sales revenue includes cash, card, EFT and credit sales. Repayments are not new sales. Estimated profit = sales revenue - recorded food cost - operating expenses. Ingredient purchases are cash outflows, not automatically cost of food sold. Missing food costs make profit estimates incomplete. Recorded money received includes card payments before settlement and fees; net cash movement is not a bank balance.
 
-## Tests
+All amounts are in South African rand. Dates follow Johannesburg time.
+
+## The assistant, in English and Sesotho
+
+- **It uses the owner's records.** IBA calculates the figures, and Claude explains them. If an answer holds an amount that is not in the records, IBA points it out.
+- **It asks when something is unclear.** "Sold 5 kota for R50" can mean R50 each or R50 in total, so IBA asks.
+- **Nothing is saved without confirmation.** The assistant only fills in a preview. The owner checks it, changes it and confirms it.
+- **It works without keys and without internet.** Simple built-in rules then handle common records and questions, and IBA says so.
+- **It does not give advice on loans, tax or investments.** It sends the owner to a qualified person.
+
+For voice, the owner taps the microphone and speaks for up to 55 seconds. The text appears in the message box to check and change before sending. The recording goes to the speech service only after the owner taps the microphone, and IBA does not store it. Without a speech key, IBA offers the browser's own speech recognition, which sends the sound to the maker of the browser.
+
+### Set up the AI services
+
+Put the keys in `.env` on the server. They never reach the browser.
+
+| Setting | What it turns on | Where to get it |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Better understanding, and advice from Claude | [platform.claude.com](https://platform.claude.com) |
+| `GOOGLE_API_KEY` | English and Sesotho voice, and translation | [Google Cloud console](https://console.cloud.google.com), with the Speech-to-Text and Translation APIs switched on |
+| `VULAVULA_API_KEY` | Voice for South African languages. Used first for Sesotho | [Lelapa AI](https://lelapa.ai) |
+
+These services cost money for each use. [.env.example](.env.example) lists every setting. The Assistant page shows if a service is set up, working or failing.
+
+## Use without internet
+
+Open IBA once with internet, and sign in. After that the app opens offline. New records are kept on the phone and shown as waiting. When the internet is back, they are sent in order, each one only once. If the server refuses a record, for example because the stock is gone, IBA keeps it and lets the owner try again or delete it.
+
+The phone can install IBA as an app from the browser menu. Claude, voice and new sign-ins need internet. On a shared phone, each owner only sees their own records.
+
+## How the sales estimate works
+
+1. IBA adds up the sales for each past day. Days without records are treated as unknown, not as R0. Owners can mark a day as closed.
+2. With fewer than **14 days** of recorded sales, IBA gives no estimate and says how many days are missing.
+3. It tries six simple methods, such as an average or the same weekday in recent weeks. Each one is tested on the owner's own past, using only the days before the day it predicts.
+4. The method with the smallest error wins, but only if it clearly beats a plain average.
+5. The screen shows a likely range, how far off past estimates were, and how much data there is.
+
+Estimates are never saved as sales, purchases or batches. They do not know about holidays, weather or paydays.
+
+## How it is built
+
+```mermaid
+flowchart LR
+  P["Phone browser<br>screens, offline records"] -->|"records, questions, sound"| S["Node.js server<br>sign-in, checks, rules"]
+  S --> D[("SQLite<br>one file")]
+  S -->|"if a key is set"| A["Claude, Google,<br>Vulavula"]
+```
+
+| Part | Technology |
+|---|---|
+| Screens | Plain HTML, CSS and JavaScript, installable (PWA), IndexedDB for offline records |
+| Server | Node.js without packages |
+| Database | SQLite, built into Node.js |
+| Rules | Plain JavaScript in `shared/`, used by both the server and the browser, so offline checks are the same |
+| Tests | Node's test runner, and Playwright for the browser |
+
+```text
+shared/     domain.js (money and stock rules), forecast.js, analysis.js, advisor.js and nlu.js (assistant without AI),
+            i18n.js and sesotho.js (languages)
+backend/    server.js, db.js, auth.js, assistant.js, ai.js (Claude), speech.js, demo.js, admin.js, config.js
+            data/ (your database, not in git), test/
+frontend/   index.html, style.css, app.js and the page files, store.js (offline), voice.js, sw.js
+e2e/        browser tests
+docs/       checks to do by hand, Sesotho review
+```
+
+## The database
+
+There is nothing to set up. The first start creates `backend/data/iba.db`. A new version of IBA updates the database by itself and makes a copy first. Set `IBA_DATA` to use another folder.
+
+| Task | Command |
+|---|---|
+| Make a backup now | `npm run admin -- backup` |
+| Set a new password for an owner | `npm run admin -- reset-password --user NAME` |
+
+IBA also makes a backup each day and keeps the last 14 in `backend/data/backups`. Copy that folder to another computer regularly. To go back to a backup, stop the server, move `iba.db`, `iba.db-wal` and `iba.db-shm` to another folder, copy the backup to `iba.db`, and start again.
+
+### Move old records
+
+Older versions kept everything in `backend/data/iba.json`. To move it into an account:
+
+1. Start IBA, create a business and stop the server.
+2. Run the command below, with your own user name.
+
+   ```bash
+   npm run admin -- import backend/data/iba.json --user NAME
+   ```
+
+3. Start IBA again.
+
+IBA compares the totals before and after, and does not change the old file. Records that came from the old demo are marked as demo data. If they are really yours, add `--real` at the end. The account must still be empty.
+
+## Run the tests
 
 ```bash
 npm test
 ```
 
-The tests cover the domain rules (`lib.test.js`), the AI helpers (`ai.test.js`, with mocked Claude, Google and speech services so they need no keys) and the HTTP server (`server.test.js`). Real Sesotho speech and live provider answers need your own keys and should be checked with real recordings.
+This needs no internet, keys or packages. The browser tests need Playwright and Microsoft Edge:
 
-## Project structure
-
-```text
-IBA/
-  package.json       — start and test scripts
-  .env.example       — environment variables (copy to .env, never commit real keys)
-  backend/
-    server.js        — HTTP server and routes under /api
-    lib.js           — records, stock, costs, demo data (validation and rules)
-    analysis.js      — insights and per-product figures
-    ai.js            — Claude, Google translation and speech (keys read from the environment)
-    data/            — your data file (created on first run; not for git)
-    test/            — automated tests
-  frontend/
-    index.html       — application shell
-    style.css        — responsive visual design
-    app.js           — screens, interactions and the assistant
-    README.md        — frontend notes
-  README.md          — this file: setup, research, scope
+```bash
+npm install
+npm run test:e2e
 ```
 
-The app is plain HTML, CSS and JavaScript on the frontend and Node.js with no npm dependencies on the backend.
+`npm install` adds only this test tool. For another browser, set `IBA_BROWSER` to `chrome`, or to `chromium` after `npx playwright install chromium`. The browser tests follow an owner from a new account to a forecast, on a computer and on a phone screen, with offline use and lost connections.
+
+[BUG_REPORT.md](BUG_REPORT.md) lists the faults that were found and the test for each one.
+
+## Put IBA online
+
+IBA needs a server that keeps its files, such as a small virtual server, or a hosting service with a permanent disk. Hosting for static files only is not enough.
+
+1. Install Node.js 24 and copy the project to the server.
+2. Create `.env` with your keys and these lines:
+
+   ```text
+   NODE_ENV=production
+   IBA_DATA=/var/lib/iba
+   IBA_TRUST_PROXY=1
+   ```
+
+3. Put a web server with **HTTPS** in front of it, such as Caddy or nginx, and send the requests to port 3000. Close port 3000 to the outside. Phones only allow the microphone and installing over HTTPS.
+4. Keep `npm start` running with systemd or the tools of your host. Run **one** copy only.
+5. Create your accounts. Then set `IBA_SIGNUP=0` if nobody else may join.
+6. Copy the backups to another place each day.
+
+With `NODE_ENV=production`, the demo is off unless you set `IBA_DEMO=1`. IBA holds financial records and customer names, so read the Protection of Personal Information Act (POPIA) before real customers use it.
+
+These steps have not been tried on a live host yet.
+
+## If something does not work
+
+| Problem | What to do |
+|---|---|
+| "Port 3000 is already in use" | Stop the other program, or set `PORT` in `.env` |
+| The microphone does not work | Use http://localhost:3000 or HTTPS, and allow the microphone in the browser |
+| The assistant only gives simple answers | Set `ANTHROPIC_API_KEY` and restart. The Assistant page shows the reason if the key does not work |
+| No estimate on the Insights page | Record sales on at least 14 days |
+| "Profit not known" | Add the price of the ingredients |
+
+## Known limits
+
+- Live Claude, Google and Vulavula services, real Sesotho speech, and real phones have not been tested yet.
+- The Sesotho text and the Sesotho words that IBA understands need review by a fluent speaker.
+- The estimate was tested with made-up records, not with a real business.
+- One account has one business and one user. There is no password reset by email: the person who runs the server sets a new one.
+- IBA runs as one server process, and limits on sign-in attempts start again after a restart.
+- Profit is an estimate. It leaves out costs that were not recorded. IBA does no tax or bank reconciliation.
+
+## Next steps
+
+1. Do the checks by hand, with fluent speakers and real phones.
+2. Let a few owners use IBA for four weeks, and compare the estimates with their real sales.
+3. Add more South African languages, starting with isiZulu.
+4. Add reminders for customers who owe money.
+
+IBA succeeds if it helps owners record quickly, see the difference between sales, money received and profit, collect what they are owed, and buy ingredients with less guesswork. That must be measured with real owners.
+
+## Licences
+
+The fonts DM Sans and Patrick Hand are included under the SIL Open Font License ([details](frontend/fonts/README.txt)).
