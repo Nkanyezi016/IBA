@@ -82,6 +82,7 @@ All amounts are in South African rand. Dates follow Johannesburg time.
 - **It uses the owner's records.** IBA calculates the figures, and Claude explains them. If an answer holds an amount that is not in the records, IBA points it out.
 - **It asks when something is unclear.** "Sold 5 kota for R50" can mean R50 each or R50 in total, so IBA asks.
 - **Nothing is saved without confirmation.** The assistant only fills in a preview. The owner checks it, changes it and confirms it.
+- **It prepares products for the owner.** Say or type "Add product Russian kota R35 with cheese", or use **Stock → Products & costing → Add product**. IBA fills in the form, and the owner corrects the amounts and saves. Amounts come from what the owner said, then from their own most similar product, then from Claude. Without a key, IBA uses a built-in list of typical amounts for common foods. Every amount the owner did not give is marked "Estimate: check it", and IBA never guesses a price.
 - **It works without keys and without internet.** Simple built-in rules then handle common records and questions, and IBA says so.
 - **It does not give advice on loans, tax or investments.** It sends the owner to a qualified person.
 
@@ -133,7 +134,8 @@ flowchart LR
 | Tests | Node's test runner, and Playwright for the browser |
 
 ```text
-shared/     domain.js (money and stock rules), forecast.js, analysis.js, advisor.js and nlu.js (assistant without AI),
+shared/     domain.js (money and stock rules), forecast.js, analysis.js, advisor.js, nlu.js and
+            recipes.js (assistant without AI),
             i18n.js and sesotho.js (languages)
 backend/    server.js, db.js, auth.js, assistant.js, ai.js (Claude), speech.js, demo.js, admin.js, config.js
             data/ (your database, not in git), test/

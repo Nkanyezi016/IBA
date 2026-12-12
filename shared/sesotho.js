@@ -203,6 +203,14 @@ const UI = {
   'Spent {amount}': 'E sebedisitsweng {amount}',
   'Repaid {amount}': 'E lefuweng {amount}',
   'Smart answers are off, so IBA only understands common questions.': 'Dikarabo tse bohlale di timme, kahoo IBA e utlwisisa feela dipotso tse tlwaelehileng.',
+  'Describe it, and IBA fills in the form': 'E hlalose, mme IBA e tla tlatsa foromo',
+  'Fill in for me': 'Ntlatsetse',
+  'Fill this in': 'Tlatsa mona',
+  'Estimate: check it': 'Kakanyo: e hlahlobe',
+  '+ New ingredient': '+ Motswako o motjha',
+  'Name of the new ingredient': 'Lebitso la motswako o motjha',
+  'New ingredients: {list}. Before you can sell it, open Stock and record what you bought. The form is ready.': 'Metswako e metjha: {list}. Pele o ka e rekisa, bula Setoko mme o ngole seo o se rekileng. Foromo e se e lokile.',
+  'New ingredients: {list}. Before you can sell it, record below what you bought, so IBA knows your stock and costs.': 'Metswako e metjha: {list}. Pele o ka e rekisa, ngola ka tlase seo o se rekileng, hore IBA e tsebe setoko le ditjeo tsa hao.',
   'Show all {n} entries': 'Bontsha direkoto tsohle tse {n}',
   '{from} to {to}': '{from} ho isa {to}',
   'All recorded dates': 'Matsatsi ohle a ngotsweng',
@@ -642,6 +650,18 @@ const UI = {
 
 /* ---------- the assistant's questions and answers ---------- */
 const ANSWERS = {
+  'Tell me the name, the price and what goes in, for example “Russian kota R35 with cheese and chips”. Or fill in the form yourself.': 'Mpolelle lebitso, theko le se kenang ho yona, mohlala “Russian kota R35 with cheese and chips”. Kapa o tlatse foromo ka bowena.',
+  '{name} is not in your products yet, so I prepared the product first. Record the batch after you have saved it.': '{name} ha e so be teng dihlahisweng tsa hao, kahoo ke lokisitse sehlahiswa pele. Ngola sehlopha ka mora hore o se boloke.',
+  'I prepared {name}. Check every amount, change what is wrong, and save. Nothing is saved yet.': 'Ke lokisitse {name}. Hlahloba bongata bo bong le bo bong, lokisa se fosahetseng, mme o boloke. Ha ho letho le bolokilweng ha jwale.',
+  'the product': 'sehlahiswa',
+  'The recipe starts from your {name}.': 'Risepe e qala ka {name} ya hao.',
+  'I do not know this recipe, so add the ingredients and the amounts you use.': 'Ha ke tsebe risepe ena, kahoo kenya metswako le bongata boo o bo sebedisang.',
+  'The AI estimated the amounts you did not give. Measure once and correct them.': 'AI e hakantse bongata boo o sa bo fanang. Lekanya hang mme o bo lokise.',
+  'Amounts you did not give are typical for this food, not measured by you. Measure once and correct them.': 'Bongata boo o sa bo fanang ke bo tlwaelehileng bakeng sa dijo tsena, ha bo a lekanngwa ke wena. Lekanya hang mme o bo lokise.',
+  'Fill in the empty amounts.': 'Tlatsa bongata bo se nang letho.',
+  'Fill in your selling price.': 'Tlatsa theko ya hao ya ho rekisa.',
+  'Fill in how many items one batch makes.': 'Tlatsa hore sehlopha se le seng se etsa dintho tse kae.',
+  'New ingredients that are added when you save: {list}.': 'Metswako e metjha e tla kenywa ha o boloka: {list}.',
   'this week': 'bekeng ena',
   'last week': 'bekeng e fetileng',
   'this month': 'kgweding ena',
@@ -928,6 +948,7 @@ const ANSWERS = {
 
 /* ---------- problems and messages from the rules and the server ---------- */
 const MESSAGES = {
+  'Describe the product first.': 'Hlalosa sehlahiswa pele.',
   'Sesotho speech recognition is not available for this setup, so English was used. Check the words before sending.': 'Ho utlwisiswa ha Sesotho se buuwang ha ho fumanehe mona, kahoo ho sebedisitswe Senyesemane. Hlahloba mantswe pele o romela.',
   'The server could not be reached. Check your connection.': 'Seva ha e a fihlellwa. Hlahloba inthanete ya hao.',
   'Cancelled.': 'E kgansetswe.',

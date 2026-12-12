@@ -25,7 +25,7 @@ test('every text on the screens has a Sesotho version', () => {
 });
 test('every sentence of the assistant has a Sesotho version', () => {
   const missing = [];
-  for (const f of ['advisor', 'assistant', 'nlu']) {
+  for (const f of ['advisor', 'assistant', 'nlu', 'recipes']) {
     const src = read(`shared/${f}.js`).replace(/^\s*(\/\/|\*|\/\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '');
     for (const m of src.matchAll(new RegExp(LIT, 'g'))) { const en = value(m[1]); if (/^[A-Z{].* .*[.?:!]$/.test(en) && !(en in all)) missing.push(`${f}: ${en}`); }
   }

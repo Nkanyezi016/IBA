@@ -5,7 +5,7 @@
 const VERSION = '__VERSION__';
 const CACHE = 'iba-' + VERSION;
 const FILES = ['/', '/style.css', '/core.js', '/store.js', '/voice.js', '/stock.js', '/pages.js', '/app.js', '/manifest.webmanifest',
-  '/shared/domain.js', '/shared/forecast.js', '/shared/analysis.js', '/shared/nlu.js', '/shared/sesotho.js', '/shared/i18n.js', '/shared/advisor.js', '/shared/assistant.js',
+  '/shared/domain.js', '/shared/forecast.js', '/shared/analysis.js', '/shared/nlu.js', '/shared/sesotho.js', '/shared/i18n.js', '/shared/advisor.js', '/shared/recipes.js', '/shared/assistant.js',
   '/fonts/dm-sans.woff2', '/fonts/patrick-hand.woff2', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'];
 const SLOW = 4000;
 

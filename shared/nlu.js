@@ -258,11 +258,17 @@ function spendItem(clause, state, ctx) {
 }
 
 /* ---------- the main entry point ---------- */
+// "Add a product: Russian kota R35" or "Add magwinya R2 with flour and yeast". Not "Add expense R50 transport" or "Add 10 kg flour".
+const PLEASE = '^(?:(?:please|iba|can you|could you|help me(?: to)?|i want to|i would like to|ke batla ho|nthuse ho) )*';
+const NEW_PRODUCT = new RegExp(PLEASE + '(?:(?:add|create|put|set up|kenya|eketsa|theha)\\b.*\\b(?:products?|menu|recipe|sehlahiswa|menyu)\\b|new (?:product|recipe|menu item)\\b|how (?:do|can) i add (?:an? |my )?(?:new )?(?:product|recipe)\\b)');
+const ADD_FOOD = new RegExp(PLEASE + '(?:add|create|kenya|eketsa|theha) (?!\\d).*(?:\\br ?\\d|\\bwith\\b|\\busing\\b)|' + PLEASE + '(?:add|create|kenya|eketsa) (?!it\\b|this\\b|that\\b|them\\b|more\\b|up\\b|one\\b|another\\b)[^\\d?]{3,40}$');
+const isNewProduct = q => NEW_PRODUCT.test(q) || (ADD_FOOD.test(q) && !/\b(sales?|sold|expenses?|spent|paid|credit|sekoloto|purchases?|bought|stock|ingredients?|customer|owes?|repayment)\b/.test(q) && !q.split(/ (?:with|using) /)[0].split(/[^a-z]+/).some(w => EXPENSES[w]));
 // Returns {kind: 'proposal', items} | {kind: 'clarify', ...} | {kind: 'question', topic, ...} | {kind: 'cancelled'} | {kind: 'unknown'}
 function understand(text, state, opts = {}) {
   const today = opts.today || D.today();
   if (opts.partial && opts.partial.field) { const r = continueWith(opts.partial, text, state, today); if (r) return r; }
   const q = norm(text), amounts = amountsIn(prepare(text));
+  if (isNewProduct(q)) return { kind: 'product', text };
   const isBatch = RE.batch.test(q) && RE.made.test(q);
   const isRecord = amounts.length || isBatch || ['sale', 'buy', 'repay', 'owes', 'spend', 'credit'].some(k => RE[k].test(q));
   const isQuestion = RE.question.test(q);
@@ -315,6 +321,9 @@ function fromText(text, state, date) {
     const { match, options } = matchByName(activeProducts(state), s.replace(RE.batch, ' ').replace(RE.made, ' '));
     const item = { kind: 'batch', productId: match ? match.id : null, name: match ? match.name : '', qty: count.qty ?? 1, date, assumed: count.qty == null ? ['qty'] : [] };
     const choices = (options.length ? options : activeProducts(state)).filter(p => p.prep === 'batch').slice(0, 8);
+    // A batch of something that is not in the list yet: the product is prepared first.
+    const unknown = !match && !options.length && nounIn(s.replace(RE.batch, ' ').replace(RE.made, ' '));
+    if (unknown) return { kind: 'product', text: `${unknown} batch`, batchFirst: true };
     return match ? proposal([item]) : ask('product', ['Which product was the batch?', {}], { item }, choices.map(p => ({ label: p.name, value: p.id })));
   }
   const paysBack = RE.repay.test(q) && !RE.owes.test(q) && !RE.sale.test(q);
@@ -479,5 +488,5 @@ const TOPICS = [
 ];
 function classify(text) { const q = norm(text), t = TOPICS.find(([, re]) => re.test(q)); return t ? t[0] : null; }
 
-return { norm, detectLanguage, prepare, parseDate, parsePeriod, matchByName, methodIn, understand, classify, findCustomer, checkRepayment };
+return { norm, stems, detectLanguage, prepare, parseDate, parsePeriod, matchByName, methodIn, understand, classify, findCustomer, checkRepayment };
 });

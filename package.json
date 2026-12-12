@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env backend/server.js",
     "test": "node --test \"backend/test/*.test.js\"",
-    "test:e2e": "node --test \"e2e/*.test.js\"",
+    "test:e2e": "node --test --test-concurrency=1 \"e2e/*.test.js\"",
     "admin": "node --env-file-if-exists=.env backend/admin.js"
   },
   "engines": {
