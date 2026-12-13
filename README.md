@@ -16,7 +16,7 @@ You need **Node.js 22.13 or newer** (24 LTS is best) and a browser. Check with `
 1. Open a terminal in the `IBA` folder.
 2. Run `npm start`.
 3. Open http://localhost:3000.
-4. Create a business, or press **Try the demo** for a made-up kota shop with eight weeks of records.
+4. Create a business, or start the [demo account](#the-demo-account) to look around first.
 
 Stop the server with Ctrl + C. The commands are the same on Windows and Linux.
 
@@ -27,6 +27,30 @@ To use another port, copy the settings file and change `PORT` in it:
 | `Copy-Item .env.example .env` | `cp .env.example .env` |
 
 `npm start` reads `.env` by itself. Restart the server after a change.
+
+## The demo account
+
+For a presentation, run:
+
+```bash
+npm run demo
+```
+
+Open http://localhost:3000 and sign in:
+
+| | |
+|---|---|
+| User name or email | `testaccount@email.com` |
+| Password | `passw@rd` |
+| Business | Kido & Sponza, a township food / Skhambane business |
+
+- **The menu is real, the records are not.** The names and prices come from the shop's menu. The six weeks of sales, customers, purchases and ingredient prices are made up, and the app says so on every page. Customers have "(sample)" after their name.
+- **To put the sample records back,** press **Reset demo** at the bottom of a page, or run `npm run demo -- --reset`. Starting the demo again keeps what you changed. If nobody changed anything, the records move up to today.
+- **It is kept apart from real businesses.** The demo has its own folder, `backend/demo-data`, and new accounts are off there. IBA refuses to create the demo account in a database that holds a real business. `npm start` never creates it. The password is stored as a hash.
+- **A kota uses a quarter loaf,** so 4 kotas use 1 loaf, and 8 use 2. Nobody measured the chips, achaar, lengola, polony, cheese and special, so IBA shows those amounts as "not known yet" and does not claim an exact profit. One egg, vienna, russian or burger per kota is marked as an estimate.
+- **Two things on the menu must be confirmed:** the R30 price, which was changed by hand, and "Special Cheese" in the R50 kota, which is listed as Special and Cheese.
+
+This password is public. Do not use the demo account on a server with real customers.
 
 ## The problem
 
@@ -65,15 +89,15 @@ Help with money comes first. Ingredient tracking is there to get the costs and t
 
 | Page | What the owner can do |
 |---|---|
-| **Home** | See today's sales, estimated profit, money owed and what needs attention |
-| **Money** | Record sales, expenses, credit and repayments. See profit and money movement. Open the financial records for a period and download them as CSV |
+| **Home** | See today's sales, money received, money spent, estimated profit and money owed, the last seven days, and one or two things to do next |
+| **Money** | Tap what was sold, say how many and how it was paid, check it and save. Record money spent, and customers who pay back. Undo a mistake. Open the financial records for a period and download them as CSV |
 | **Assistant** | Type or speak a question or a sale, in English, Sesotho or a mix |
-| **Stock** | Ingredients, purchases, products with recipes, batches, stock checks and a shopping list within a budget |
+| **Stock** | Ingredients, products, a shopping list and the stock history. A product is added by describing it. Batches, budgets and packaging costs are under **More options** |
 | **Insights** | The sales estimate for next week, what to prepare tomorrow, the busiest day and the best-earning food |
 
 ### How the money is counted
 
-Sales revenue includes cash, card, EFT and credit sales. Repayments are not new sales. Estimated profit = sales revenue - recorded food cost - operating expenses. Ingredient purchases are cash outflows, not automatically cost of food sold. Missing food costs make profit estimates incomplete. Recorded money received includes card payments before settlement and fees; net cash movement is not a bank balance.
+Sales revenue includes cash, card, EFT and credit sales. Repayments are not new sales. Estimated profit = sales revenue - recorded food cost - operating expenses. Ingredient purchases are cash outflows, not automatically cost of food sold. Missing food costs make profit estimates incomplete: IBA then shows the profit as "under" an amount, never as an exact figure. Recorded money received includes card payments before settlement and fees; net cash movement is not a bank balance.
 
 All amounts are in South African rand. Dates follow Johannesburg time.
 
@@ -82,11 +106,11 @@ All amounts are in South African rand. Dates follow Johannesburg time.
 - **It uses the owner's records.** IBA calculates the figures, and Claude explains them. If an answer holds an amount that is not in the records, IBA points it out.
 - **It asks when something is unclear.** "Sold 5 kota for R50" can mean R50 each or R50 in total, so IBA asks.
 - **Nothing is saved without confirmation.** The assistant only fills in a preview. The owner checks it, changes it and confirms it.
-- **It prepares products for the owner.** Say or type "Add product Russian kota R35 with cheese", or use **Stock → Products & costing → Add product**. IBA fills in the form, and the owner corrects the amounts and saves. Amounts come from what the owner said, then from their own most similar product, then from Claude. Without a key, IBA uses a built-in list of typical amounts for common foods. Every amount the owner did not give is marked "Estimate: check it", and IBA never guesses a price.
+- **It prepares products for the owner.** Say or type "Add product Russian kota R35 with cheese", or use **Stock → Products → Add product** and describe it in your own words. IBA fills in the form, and the owner corrects it and saves. Amounts can be a quarter, a half, one, pieces, spoons, cups, packets, bottles, a little, a handful or an exact amount. What the owner did not say stays "I do not know yet", or is marked "Estimate: check it" when it comes from a similar product, from Claude or from the built-in list of common foods. IBA never guesses a price. A product can be sold before its recipe is complete.
 - **It works without keys and without internet.** Simple built-in rules then handle common records and questions, and IBA says so.
 - **It does not give advice on loans, tax or investments.** It sends the owner to a qualified person.
 
-For voice, the owner taps the microphone and speaks for up to 55 seconds. The text appears in the message box to check and change before sending. The recording goes to the speech service only after the owner taps the microphone, and IBA does not store it. Without a speech key, IBA offers the browser's own speech recognition, which sends the sound to the maker of the browser.
+For voice, in the Assistant or when describing a product, the owner taps the microphone and speaks for up to 55 seconds. The text appears in the message box to check and change before sending. The recording goes to the speech service only after the owner taps the microphone, and IBA does not store it. Without a speech key, IBA offers the browser's own speech recognition, which sends the sound to the maker of the browser.
 
 ### Set up the AI services
 
@@ -137,8 +161,8 @@ flowchart LR
 shared/     domain.js (money and stock rules), forecast.js, analysis.js, advisor.js, nlu.js and
             recipes.js (assistant without AI),
             i18n.js and sesotho.js (languages)
-backend/    server.js, db.js, auth.js, assistant.js, ai.js (Claude), speech.js, demo.js, admin.js, config.js
-            data/ (your database, not in git), test/
+backend/    server.js, db.js, auth.js, assistant.js, ai.js (Claude), speech.js, demo.js and start-demo.js (the demo
+            account), admin.js, config.js, data/ (your database, not in git), test/
 frontend/   index.html, style.css, app.js and the page files, store.js (offline), voice.js, sw.js
 e2e/        browser tests
 docs/       checks to do by hand, Sesotho review
