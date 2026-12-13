@@ -437,6 +437,7 @@ async function init() {
     clearChatBox();
     ui.draft = r.text; ui.alternatives = r.alternatives || null;
     ui.voiceNote = `${T('Check the words, correct them if needed, then send.')}${r.note ? ' ' + I.message(lang, r.note) : ''}`;
+    if (page() === 'assistant') render(); // the browser's own recognition has already finished, so nothing else shows the words
     setTimeout(() => { const box = $('#chatInput'); if (box) box.focus(); }, 0);
   });
   window.addEventListener('hashchange', onRoute);
