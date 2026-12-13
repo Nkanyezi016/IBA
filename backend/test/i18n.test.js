@@ -15,7 +15,7 @@ const slots = s => [...new Set(s.match(/\{\w+\}/g) || [])].sort().join();
 
 test('every text on the screens has a Sesotho version', () => {
   const missing = [];
-  for (const f of ['core', 'pages', 'stock', 'voice', 'app']) {
+  for (const f of ['core', 'pages', 'stock', 'voice', 'app', 'pdf']) {
     const src = read(`frontend/${f}.js`);
     for (const m of src.matchAll(new RegExp(String.raw`\b(?:tr|T|K)\(${LIT}|\{ t: ${LIT}`, 'g'))) { const en = value(m[1] || m[2]); if (!(en in all)) missing.push(`${f}: ${en}`); }
     // T(x ? 'a' : 'b')
@@ -48,7 +48,7 @@ test('both versions of a sentence have the same slots, and no Lesotho spelling s
   for (const [en, st] of Object.entries(all)) {
     assert.equal(slots(st), slots(en), en);
     assert.ok(st.trim(), en);
-    assert.ok(!/\b(li[a-z]{3,}|chelete|khoeli|kh'olo|lits[a-z]+)\b/i.test(st.replace(/\blipalangoang\b/g, '')), `${en} -> ${st}`);
+    assert.ok(!/\b(li[a-z]{3,}|chelete|khoeli|kh'olo|lits[a-z]+)\b/i.test(st.replace(/\b(lipalangoang|litara)\b/g, '')), `${en} -> ${st}`);
   }
 });
 test('finished sentences from the server are matched back, with their values', () => {

@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const L = require('../lib');
+const shop = require('./fixtures/shop');
 
 const blank = () => ({ version: L.VERSION, stock: [], products: [], tx: [], purchases: [], productions: [], checks: [], movements: [], requests: {} });
 const today = L.today();
@@ -292,7 +293,7 @@ test('migration from the v2 format keeps every sale and product', () => {
 });
 
 test('the demo seed is valid and gives a complete records picture', () => {
-  const s = L.seed();
+  const s = shop.seed();
   L.normalize(s);
   const rec = L.records(s);
   assert.ok(rec.sales > 0);
@@ -300,16 +301,3 @@ test('the demo seed is valid and gives a complete records picture', () => {
   for (const x of s.stock) if (x.tracking !== 'approx') assert.ok(x.onHand >= 0, `${x.name} is not negative`);
 });
 
-test('Skhambane demo menu adds products once and deducts every ingredient of a kota', () => {
-  const s = L.seed();
-  const ev = s.products.find(p => p.name === 'Everything kota');
-  assert.ok(ev, 'menu product exists in the demo');
-  assert.equal(ev.price, 50);
-  assert.deepEqual(L.addDemoMenu(s), { ingredients: 0, products: 0 }, 'loading again adds nothing');
-  const before = Object.fromEntries(s.stock.map(x => [x.name, x.onHand]));
-  L.recordSale(s, { productId: ev.id, qty: 2, method: 'Cash', date: L.today() });
-  for (const name of ['Lengola (bread roll)', 'Achaar (relish)', 'Slap chips', 'Polony', 'Eggs', 'Burger patty']) {
-    const now = s.stock.find(x => x.name === name).onHand;
-    assert.equal(before[name] - now, 2, name + ' used once per kota');
-  }
-});

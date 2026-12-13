@@ -88,7 +88,7 @@ function checkOrigin(req) {
 }
 
 /* ---------- sign-in ---------- */
-const about = s => ({ signedIn: !!s, demoAvailable: config.demo, signupAvailable: config.signup, today: L.today(), ...(s ? { username: s.username, business: { id: s.business.id, name: s.business.name, demo: s.business.demo, rev: s.business.rev } } : {}) });
+const about = s => ({ signedIn: !!s, demoAvailable: config.demo, signupAvailable: config.signup, today: L.today(), ...(s ? { username: s.username, business: { id: s.business.id, name: s.business.name, type: s.business.type, demo: s.business.demo, rev: s.business.rev } } : {}) });
 async function account(req, res, pathname) {
   const ip = visitor(req), old = readToken(req);
   if (req.method === 'GET' && pathname === '/api/session') return send(req, res, 200, about(auth.session(old)));
@@ -104,6 +104,7 @@ async function account(req, res, pathname) {
     limits.take(`login:${ip}`, 60, 15 * MINUTE, slow);
     limits.take(key, 8, 15 * MINUTE, slow);
     const r = await auth.login(body);
+    if (!config.demo && String(body.username).trim().toLowerCase() === L.accountOf().email) throw new L.HttpError(403, 'The demo is switched off on this server.');
     limits.clear(key);
     return start(r.userId, r.business, false);
   }
@@ -118,7 +119,7 @@ async function account(req, res, pathname) {
     await readBody(req);
     if (!config.demo) throw new L.HttpError(403, 'The demo is switched off on this server.');
     limits.take(`demo:${ip}`, 20, HOUR, 'Too many demos from this connection. Try again later.');
-    return start(null, store.createBusiness({ name: 'Demo kota shop', demo: true, state: L.seed() }), true);
+    return start(null, store.createBusiness({ ...L.BUSINESS, demo: true, state: L.seed() }), true);
   }
   if (pathname === '/api/auth/logout') {
     await readBody(req);
@@ -254,9 +255,8 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 60000;
 
-module.exports = { server, load, DB_FILE, getStore: () => store };
-
-if (require.main === module) {
+// demoAccount: 'keep' or 'reset' also prepares the demo account (npm run demo).
+function start({ demoAccount = null } = {}) {
   if (config.problems.length) {
     console.error('IBA cannot start. Fix these settings (see .env.example):\n' + config.problems.map(p => '  - ' + p).join('\n'));
     process.exit(1);
@@ -265,7 +265,11 @@ if (require.main === module) {
     console.error(err.code === 'EADDRINUSE' ? `Port ${config.port} is already in use. Stop the other program, or choose another port with PORT.` : err.message);
     process.exit(1);
   });
-  load().then(() => {
+  load().then(async () => {
+    if (demoAccount) {
+      const r = await L.ensureDemoAccount(store, auth, { reset: demoAccount === 'reset' });
+      console.log(`Demo account ${r.email} (${r.business}): ${{ new: 'created with sample records', kept: 'ready, records kept as they are', refreshed: 'sample records moved to today', reset: 'sample records put back' }[r.done]}.`);
+    }
     server.listen(config.port, () => {
       const ai = AI.status();
       console.log(`IBA running at http://localhost:${server.address().port}`);
@@ -279,3 +283,5 @@ if (require.main === module) {
     process.on('SIGINT', stop); process.on('SIGTERM', stop);
   }).catch(err => { console.error(err.message); process.exit(1); });
 }
+module.exports = { server, load, start, DB_FILE, getStore: () => store };
+if (require.main === module) start();

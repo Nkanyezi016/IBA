@@ -42,7 +42,7 @@ function describe(op) {
     case '/api/sales': return `${T(b.method === 'Credit' ? 'Credit sale' : 'Sale')} · ${b.qty} × ${p ? p.name : ''}`;
     case '/api/transactions': return one(b);
     case '/api/bulk': return b.items.map(one).join('; ');
-    case '/api/purchases': return `${T('Purchase')} · ${b.lines.map(l => stockName(l.stockId)).join(', ')}`;
+    case '/api/purchases': return `${T('Purchase')} · ${b.lines.map(l => l.name || stockName(l.stockId)).join(', ')}`;
     case '/api/batches': return `${T('Batch')} · ${b.batches} × ${p ? p.name : ''}`;
     case '/api/stock-checks': return T('Stock check');
     case '/api/days': return `${T('Day marked')} · ${b.date}`;
@@ -81,7 +81,7 @@ function render() {
       if (f.id === 'chatForm') for (const b of ['#mic', '.primary']) old.querySelector(b).replaceWith(f.querySelector(b));
       f.replaceWith(old);
     }
-    else if (old.elements.length === f.elements.length) [...old.elements].forEach((e, i) => { if (!['submit', 'button', 'hidden'].includes(e.type)) f.elements[i].value = e.value; });
+    else if (old.elements.length === f.elements.length) [...old.elements].forEach((e, i) => { if (!['submit', 'button', 'hidden'].includes(e.type)) { f.elements[i].value = e.value; f.elements[i].checked = e.checked; } });
   }
   if (drawnLang === lang && drawnPage === p && focus) {
     const el = focus.el.isConnected ? focus.el : focus.id && document.getElementById(focus.id);
@@ -93,11 +93,11 @@ function render() {
 }
 function openPage(p) { if (location.hash === '#' + p) render(); else location.hash = p; }
 function onRoute() {
-  ui.msg = null; hideTip(); render();
+  ui.msg = null; ui.saved = null; hideTip(); render();
   if (!ui.scrollTo) window.scrollTo(0, 0);
   $('#app').focus({ preventScroll: true }); // screen readers start at the new page
   if (page() === 'stock' && ui.stockTab === 'history') loadHistory();
-  if (page() === 'assistant' && inside()) { Voice.loadSaved(); loadAiStatus(); }
+  if (page() === 'assistant' && inside()) { Voice.loadSaved(); loadAiStatus(); } else if (page() === 'stock' && inside() && !ui.ai) loadAiStatus();
 }
 function setLang(next) { lang = next; saveLocal('iba.lang', lang); render(); }
 
@@ -112,6 +112,8 @@ async function save(method, path, body = {}, key = null) {
   return r;
 }
 const savedText = (r, text) => (r.where === 'device' ? `${T('Saved on this device. It will sync when you are online.')} ${text}` : text);
+// After a sale or an expense: says what was saved, with a way back.
+const saved = (r, text, undo = true) => { ui.saved = { text: savedText(r, text), undo: undo && r.where !== 'device' ? r.result.id : null }; ui.scrollTo = 'quicksale'; return ''; };
 // Runs one save from a form: blocks double taps, shows a problem next to the form and keeps what was typed.
 async function run(form, errKey, fn) {
   if (ui.busy) return;
@@ -139,19 +141,37 @@ const FORMS = {
     startSession();
     return T('Welcome, {name}.', { name: session.username });
   }),
-  quickform: (form, v) => run(form, 'quick', async () => {
-    const p = D.findProduct(state, ui.quick.id);
-    const r = await save('POST', '/api/sales', { productId: p.id, qty: v.qty, method: v.method, customer: v.method === 'Credit' ? v.customer : '', ...(v.amount === '' ? {} : { amount: v.amount }), date: v.date }, ui.quick.key);
-    ui.quick = null;
-    return savedText(r, T('Saved: {what}, {amount}.', { what: `${r.result.qty} × ${r.result.name}`, amount: money(r.result.amount) }));
-  }),
+  quickform: (form, v) => {
+    const p = D.findProduct(state, ui.quick.id), step = n => { form.querySelector('.step1').hidden = n !== 1; form.querySelector('.step2').hidden = n !== 2; }, err = form.querySelector('[data-err=quick]');
+    const body = { productId: p.id, qty: v.qty, method: v.method, customer: v.method === 'Credit' ? v.customer : '', ...(v.amount === '' ? {} : { amount: v.amount }), date: v.date };
+    // First the owner sees what will be saved. The second tap saves it.
+    if (form.querySelector('.step2').hidden) {
+      err.textContent = '';
+      const [r] = D.previewItems(state, [{ ...body, kind: v.method === 'Credit' ? 'credit' : 'sale' }]), note = form.querySelector('[data-shortnote]');
+      if (!r.ok && !r.short) { err.textContent = I.message(lang, r.error); return; }
+      note.hidden = !r.short; note.textContent = r.short ? T(SHORT_NOTE) : '';
+      form.querySelector('[data-check]').innerHTML = `<b>${esc(v.qty)} × ${esc(p.name)}</b><br><b class="bigmoney">${money(saleTotal(form))}</b><br>${v.method === 'Credit' ? tr('{name} will pay later', { name: v.customer.trim() }) : tr(METHOD_NAMES[v.method])}${v.date === today() ? '' : ` · ${esc(longDate(v.date))}`}`;
+      step(2); form.querySelector('.step2 .primary').focus();
+      return;
+    }
+    run(form, 'quick', async () => {
+      const short = !form.querySelector('[data-shortnote]').hidden || !Store.net.online;
+      const r = await save('POST', '/api/sales', { ...body, ...(short ? { allowShort: true } : {}) }, ui.quick.key);
+      if (v.method !== 'Credit') saveLocal('iba.method', v.method);
+      ui.quick = null;
+      return saved(r, T('Saved: {what}, {amount}.', { what: `${r.result.qty} × ${r.result.name}`, amount: money(r.result.amount) }));
+    });
+  },
   txform: (form, v) => run(form, 'tx', async () => {
-    const edit = ui.txf.edit, type = v.type || null, owes = ['credit', 'debt'].includes(type);
+    const { edit, fixed } = ui.txf;
+    if (fixed === 'sale' && v.method === 'Credit') v.type = 'credit';
+    const type = v.type || null, owes = ['credit', 'debt'].includes(type);
     const body = { ...v, ...(owes ? { method: null } : {}) };
     if (type && !owes && type !== 'repayment') body.customer = '';
     const r = await save(edit ? 'PUT' : 'POST', edit ? `/api/transactions/${edit}` : '/api/transactions', body, ui.txf.key);
+    if (fixed && v.method !== 'Credit') saveLocal('iba.method', v.method);
     ui.txf = null;
-    return savedText(r, T('Saved: {what}, {amount}.', { what: entryName(r.result), amount: money(r.result.amount) }));
+    return saved(r, T('Saved: {what}, {amount}.', { what: entryName(r.result), amount: money(r.result.amount) }), !edit);
   }),
   ingredientform: (form, v) => run(form, 'ing', async () => {
     const edit = ui.stockForm.edit, body = { name: v.name, category: v.category, unit: v.unit, tracking: v.tracking };
@@ -163,10 +183,11 @@ const FORMS = {
     return '';
   }),
   purchaseform: (form, v) => run(form, 'purchase', async () => {
-    const lines = [...form.querySelectorAll('[data-row]')].map(x => { const g = n => (x.querySelector(`[name=${n}]`) || {}).value; return { stockId: g('stockId'), qty: g('qty'), unit: g('unit'), total: g('total') }; });
+    const lines = [...form.querySelectorAll('[data-row]')].map(x => { const g = n => (x.querySelector(`[name=${n}]`) || {}).value; const id = g('stockId'); return { ...(id === 'new' ? { name: g('pname') } : { stockId: id }), qty: g('qty'), unit: g('unit'), total: g('total') }; });
     const r = await save('POST', '/api/purchases', { method: v.method, date: v.date, supplier: v.supplier, notes: v.notes, lines }, ui.purchase.key);
+    saveLocal('iba.method', v.method);
     ui.purchase = null;
-    notice(savedText(r, r.result.total == null ? T('The purchase is saved. Some amounts are missing, so your costs are not complete.') : T('The purchase of {amount} is saved. Your stock and money records are updated.', { amount: money(r.result.total) })), true);
+    notice(savedText(r, r.result.total == null ? T('The purchase is saved. You can fill in the missing prices later by recording them with your next purchase.') : T('The purchase of {amount} is saved. Your stock and money records are updated.', { amount: money(r.result.total) })), true);
     return '';
   }),
   checkform: (form, v) => run(form, 'check', async () => {
@@ -174,7 +195,7 @@ const FORMS = {
     for (const s of activeStock()) {
       const level = v['lvl:' + s.id], seen = v['obs:' + s.id];
       if (level !== undefined && level !== s.level) lines.push({ ingredientId: s.id, level, note: v.note });
-      if (seen !== undefined && seen !== '' && num(seen) !== r2(num(s.onHand))) lines.push({ ingredientId: s.id, observed: seen, note: v.note });
+      if (seen !== undefined && seen !== '' && (uncounted(s) || num(seen) !== r2(num(s.onHand)))) lines.push({ ingredientId: s.id, observed: seen, note: v.note });
     }
     if (!lines.length) { ui.check = null; return T('Nothing changed, so nothing was saved.'); }
     const r = await save('POST', '/api/stock-checks', { lines, date: today() }, ui.check.key);
@@ -182,23 +203,20 @@ const FORMS = {
     return '';
   }),
   productform: (form, v) => run(form, 'product', async () => {
-    const edit = ui.prodForm.edit, batchIngredients = [...form.querySelectorAll('[data-row]')].map(x => { const id = x.querySelector('[name=rid]').value; return { ...(id === 'new' ? { name: x.querySelector('[name=rname]').value.trim() } : { stockId: id }), qty: x.querySelector('[name=rqty]').value, unit: x.querySelector('[name=runit]').value }; });
+    const edit = ui.prodForm.edit, batchIngredients = [...form.querySelectorAll('[data-row]')].map(readRecipeRow).filter(Boolean);
     const had = new Set(state.stock.map(s => s.id)), chat = ui.prodForm.chat;
-    const r = await save(edit ? 'PUT' : 'POST', edit ? `/api/products/${edit}` : '/api/products', { name: v.name, price: v.price, prep: v.prep, batchSize: v.prep === 'batch' ? v.batchSize : 1, packagingCost: v.packagingCost, extraCost: v.extraCost, batchIngredients }, ui.prodForm.key);
+    const r = await save(edit ? 'PUT' : 'POST', edit ? `/api/products/${edit}` : '/api/products', { name: v.name, price: v.price, prep: v.prep, batchSize: v.prep === 'batch' ? v.batchSize : 1, packagingCost: v.packagingCost, extraCost: v.extraCost, note: v.note, batchIngredients }, ui.prodForm.key);
     ui.prodForm = null;
-    // New ingredients have no stock and no price yet. The purchase form is opened with them, so the owner only fills in what was bought.
-    const fresh = state.stock.filter(s => !had.has(s.id));
-    if (fresh.length) ui.purchase = form0({ lines: fresh.map(s => ({ stockId: s.id })) });
-    const text = savedText(r, T('{name} is saved.', { name: r.result.name })) + (fresh.length ? ' ' + T(chat ? 'New ingredients: {list}. Before you can sell it, open Stock and record what you bought. The form is ready.' : 'New ingredients: {list}. Before you can sell it, record below what you bought, so IBA knows your stock and costs.', { list: fresh.map(s => s.name).join(', ') }) : '');
-    if (chat) { addChat({ role: 'assistant', text }); if (fresh.length) ui.stockTab = 'ingredients'; return ''; }
-    if (fresh.length) { ui.stockTab = 'ingredients'; ui.scrollTo = 'purchaseform-wrap'; }
-    notice(text, true);
+    const fresh = state.stock.filter(x => !had.has(x.id)), text = savedText(r, T('{name} is saved. You can sell it now.', { name: r.result.name })) + (fresh.length ? ' ' + T('New ingredients: {list}. When you buy them, tap “I bought something” in Stock, so IBA can work out what you keep.', { list: fresh.map(x => x.name).join(', ') }) : '');
+    if (chat) { addChat({ role: 'assistant', text }); return ''; }
+    notice(text, true); window.scrollTo(0, 0);
     return '';
   }),
   draftform: (form, v) => run(form, 'draft', async () => {
     let r;
     try { r = await Store.call('POST', '/api/products/draft', { text: v.text, lang }, { timeout: 100000 }); }
     catch (e) { if (!e.net) throw e; r = IBAAssistant.presentProduct({ text: v.text }, state, lang); }
+    ui.voiceNote = ''; ui.scrollTo = 'productpanel';
     ui.prodForm = form0({ describe: ui.prodForm.describe, draft: { ...r.draft, text: r.text + (r.fallback ? ' ' + I.message(lang, r.fallback.message) : '') } });
     return '';
   }),
@@ -289,8 +307,20 @@ function editItem(el) {
 
 /* ---------- taps. The name after data- says what happens ---------- */
 const form = form0;
+const entry = (fixed, data) => { ui.txf = form({ fixed, data }); ui.quick = null; ui.saved = null; ui.scrollTo = 'quicksale'; openPage('money'); };
+// The spoken words go into the box where the owner describes a product, so they can be corrected first.
+function spoken(text) { if (!ui.prodForm) return; ui.prodForm.words = text; ui.prodForm.describe = newId(); ui.alternatives = null; render(); }
+// Saving a file on the device. The dates come from the Money page or from the full records.
+const saveDates = from => { if (from === 'history') return rangeDates(ui.hrange); const r = D.checkRange(ui.rfrom, ui.rto); return [r.from, r.to]; };
+function download(data, type, name, from, to, ending) {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([data], { type }));
+  a.href = url; a.download = `IBA-${session.business.demo ? 'DEMO-' : ''}${name}${from ? '-' + from : ''}${to ? '-to-' + to : ''}.${ending}`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast(T('The file is saved. Look in your downloads.'));
+}
 const CLICKS = {
-  go: (v, a) => { if (a.stab) ui.stockTab = a.stab; if (a.shopday) ui.shop.when = 'tomorrow'; openPage(v); },
+  go: (v, a) => { if (a.scrollto) ui.scrollTo = a.scrollto; if (a.stab) ui.stockTab = a.stab; if (a.shopday) ui.shop.when = 'tomorrow'; openPage(v); },
   auth: v => { ui.auth = v; render(); },
   demo: () => run(null, '', async () => { await Store.signIn('/api/demo', {}); startSession(); return T('Welcome to the demo. Try anything you like.'); }),
   signout: () => {
@@ -303,21 +333,25 @@ const CLICKS = {
   redraw: () => render(),
   syncnow: () => Store.sync(), syncretry: v => Store.retry(v),
   syncdrop: v => { if (confirm(T('Delete this entry from this device? It was never saved on the server, so it will be gone.'))) Store.discard(v); },
-  scroll: v => { ui.scrollTo = v; openPage('money'); },
+  
+  sell: () => { ui.quick = form({}); ui.txf = null; ui.saved = null; ui.scrollTo = 'quicksale'; openPage('money'); },
+  spend: () => entry('expense'), paidback: () => entry('repayment'), othersale: () => entry('sale'),
+  allpicks: () => { ui.quick.all = true; render(); },
+  step: (v, a, b) => { const f = b.closest('form'), q = f.elements.qty; q.value = Math.max(1, Math.floor(num(q.value)) + Number(v)); saleTotal(f); },
+  stepback: (v, a, b) => { const f = b.closest('form'); f.querySelector('.step2').hidden = true; f.querySelector('.step1').hidden = false; f.querySelector('[data-err=quick]').textContent = ''; },
+  fill: (v, a, b) => { const f = b.closest('form'); f.elements[v].value = a.value; f.elements.amount.focus(); },
+  undosave: v => run(null, '', async () => { await save('DELETE', `/api/transactions/${v}`); ui.saved = null; return T('Undone. That record is gone.'); }),
   // Money
-  add: () => { ui.txf = form(); ui.quick = null; render(); }, close: () => { ui.txf = null; render(); },
-  quick: v => { ui.quick = ui.quick && ui.quick.id === v ? null : form({ id: v }); ui.txf = null; render(); }, qcancel: () => { ui.quick = null; render(); },
-  filter: v => { ui.filter = v; ui.allRows = false; render(); }, allrows: () => { ui.allRows = true; render(); },
+  add: () => { ui.txf = form(); ui.quick = null; ui.saved = null; render(); }, close: () => { ui.txf = null; render(); },
+  quick: v => { ui.quick = form({ id: v }); ui.txf = null; ui.scrollTo = 'quicksale'; render(); }, qcancel: () => { ui.quick = null; render(); },
+  allrows: () => { ui.allRows = true; render(); },
   edit: v => { ui.txf = form({ edit: v }); ui.quick = null; ui.scrollTo = 'quicksale'; openPage('money'); },
-  repay: v => { ui.txf = form({ data: { type: 'repayment', customer: v, method: 'Cash' } }); ui.quick = null; ui.scrollTo = 'quicksale'; openPage('money'); },
+  repay: v => entry('repayment', { customer: v }),
   del: v => { const x = state.tx.find(e => e.id === v); if (x) act(x.purchaseId ? T('Delete this purchase? The ingredients are taken off your stock again.') : x.productId ? T('Delete this sale? The stock it used is put back.') : T('Delete this entry? This cannot be undone.'), 'DELETE', `/api/transactions/${v}`, {}, T('The entry was deleted.')); },
-  rperiod: v => { const now = today(), m = D.monthStart(now); [ui.rfrom, ui.rto] = v === 'month' ? [m, now] : v === 'last' ? [D.monthStart(addDays(m, -1)), addDays(m, -1)] : ['', '']; render(); },
+  rperiod: v => { [ui.rfrom, ui.rto] = rangeDates(v); render(); },
   print: () => window.print(),
-  csv: () => {
-    const a = document.createElement('a'), url = URL.createObjectURL(new Blob(['\ufeff' + D.toCSV(D.records(state, ui.rfrom, ui.rto))], { type: 'text/csv;charset=utf-8' }));
-    a.href = url; a.download = `IBA-${session.business.demo ? 'DEMO-' : ''}records${ui.rfrom ? '-' + ui.rfrom : ''}${ui.rto ? '-to-' + ui.rto : ''}.csv`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  },
+  pdf: v => { const [from, to] = saveDates(v); download(IBAPdf.historyPdf(historyDoc(from, to)), 'application/pdf', 'history', from, to, 'pdf'); },
+  csv: v => { const [from, to] = saveDates(v); download('\ufeff' + D.toCSV(D.records(state, from, to)), 'text/csv;charset=utf-8', 'records', from, to, 'csv'); },
   // Insights
   day: (v, a) => act(null, 'POST', '/api/days', { date: v, status: a.status }, T('The day is saved. The estimate is updated.')),
   // Assistant
@@ -326,20 +360,22 @@ const CLICKS = {
   reject: () => { ui.pending = null; addChat({ role: 'assistant', text: T('Cancelled. No records were changed.') }); render(); },
   dropitem: v => { ui.pending.items.splice(v, 1); render(); },
   voice: v => Voice[v](),
-  alt: v => { const a = ui.alternatives[v]; clearChatBox(); ui.draft = a.text; render(); $('#chatInput').focus(); },
+  alt: v => { const a = ui.alternatives[v]; if (ui.voiceFor === 'draft') return spoken(a.text); clearChatBox(); ui.draft = a.text; render(); $('#chatInput').focus(); },
   savedsend: v => Voice.sendSaved(v), saveddrop: v => { if (confirm(T('Delete this recording?'))) Voice.dropSaved(v); },
   // Stock
   stab: v => { ui.stockTab = v; ui.msg = null; render(); if (v === 'history') loadHistory(); },
-  sfilter: v => { ui.sfilter = v; render(); }, hfilter: v => { ui.hfilter = v; render(); },
+  hfilter: v => { ui.hfilter = v; render(); },
   sadd: () => { ui.stockForm = form(); ui.scrollTo = 'ingform'; render(); }, sedit: v => { ui.stockForm = form({ edit: v }); ui.scrollTo = 'ingform'; render(); }, sclose: () => { ui.stockForm = null; render(); },
   archive: v => act(T('Archive this ingredient? It is hidden, and its history is kept. You can restore it later.'), 'PUT', `/api/ingredients/${v}/archive`, { archived: true }, T('The ingredient is archived.'), true),
   restore: v => act(null, 'PUT', `/api/ingredients/${v}/archive`, { archived: false }, T('The ingredient is back in your list.'), true),
   sdel: v => act(T('Delete this ingredient? Only ingredients that were never used can be deleted.'), 'DELETE', `/api/ingredients/${v}`, {}, T('The ingredient was deleted.'), true),
-  purchaseOpen: (v, a) => { ui.purchase = form({ lines: a.stockid ? [{ stockId: a.stockid }] : [] }); ui.check = null; ui.stockTab = 'ingredients'; ui.scrollTo = 'purchaseform-wrap'; render(); }, pclose: () => { ui.purchase = null; render(); },
+  purchaseOpen: (v, a) => { ui.txf = null; ui.stockForm = null; ui.purchase = form({ lines: a.stockid ? [{ stockId: a.stockid }] : [] }); ui.check = null; ui.stockTab = 'ingredients'; ui.scrollTo = 'purchaseform-wrap'; openPage('stock'); }, pclose: () => { ui.purchase = null; render(); },
   checkOpen: (v, a) => { ui.check = form({ stockId: a.stockid || null }); ui.purchase = null; ui.stockTab = 'ingredients'; ui.scrollTo = 'checkform-wrap'; render(); }, cclose: () => { ui.check = null; render(); },
-  addrow: (v, a, b) => { b.closest('form').querySelector(`[data-rows="${v}"]`).insertAdjacentHTML('beforeend', v === 'purchase' ? purchaseRow() : recipeRow()); },
+  addrow: (v, a, b) => { b.closest('form').querySelector(`[data-rows="${v}"]`).insertAdjacentHTML('beforeend', v === 'purchase' ? purchaseRow(activeStock().length ? {} : { name: '' }) : recipeRow()); },
   rmrow: (v, a, b) => { const rows = b.closest('[data-rows]'); if (rows.children.length > 1) b.closest('[data-row]').remove(); purchaseTotal(); },
-  padd: () => { ui.prodForm = form({ describe: newId() }); render(); }, pedit: v => { ui.prodForm = form({ edit: v }); render(); }, pclose2: () => { ui.prodForm = null; render(); },
+  padd: () => { ui.prodForm = form({ describe: newId() }); ui.voiceNote = ''; ui.quick = null; ui.stockTab = 'products'; ui.scrollTo = 'describe'; openPage('stock'); },
+  manual: () => { ui.prodForm = form({ manual: true }); ui.scrollTo = 'productpanel'; render(); },
+  speak: v => { ui.voiceFor = v; Voice.start(); }, pedit: v => { ui.prodForm = form({ edit: v }); ui.scrollTo = 'productpanel'; render(); }, pclose2: () => { ui.prodForm = null; render(); },
   pdel: v => act(T('Delete this product? Past sales keep their history.'), 'DELETE', `/api/products/${v}`, {}, T('The product was removed.'), true),
   batchOpen: v => { ui.batchOpen = form({ id: v }); render(); }, batchClose: () => { ui.batchOpen = null; render(); },
   undoPurchase: v => act(T('Undo this purchase? The ingredients come off your stock and the amount leaves your records.'), 'DELETE', `/api/purchases/${v}`, {}, T('The purchase was undone.'), true),
@@ -355,6 +391,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return undefined;
   if (b.id === 'lang') return setLang(lang === 'en' ? 'st' : 'en');
+  if (b.id === 'mic') ui.voiceFor = 'chat';
   if (b.id === 'mic') return Voice.phase === 'recording' ? Voice.stop() : Voice.start();
   const key = Object.keys(b.dataset).find(k => CLICKS[k] && !(k === 'stab' && 'go' in b.dataset)), needsBusiness = !['auth', 'demo', 'redraw'].includes(key);
   return key && (inside() || !needsBusiness) ? CLICKS[key](b.dataset[key], b.dataset, b) : undefined;
@@ -372,15 +409,19 @@ function purchaseTotal() {
 }
 document.addEventListener('change', e => {
   const el = e.target, f = el.form;
-  if (el.dataset.pick) { el.closest('[data-row]').outerHTML = (el.dataset.pick === 'purchase' ? purchaseRow : recipeRow)(el.value === 'new' ? { name: '' } : { stockId: el.value }); return purchaseTotal(); }
+  if (['ramount', 'rnum', 'runit', 'rest'].includes(el.name)) return recipeRowChanged(el);
+  if (el.id === 'hrange') { ui.hrange = el.value; return undefined; }
+  if (el.id === 'txfilter') { ui.filter = el.value; ui.allRows = false; $('#rows').innerHTML = historyRows(filtered()); return undefined; }
+  if (el.id === 'sfilter') { ui.sfilter = el.value; return render(); }
+  if (el.dataset.pick) { el.closest('[data-row]').outerHTML = (el.dataset.pick === 'purchase' ? purchaseRow : recipeRow)(el.value === 'new' ? { name: '' } : el.value ? { stockId: el.value } : {}); return purchaseTotal(); }
   if (el.matches('[data-needs-customer]')) {
     const owes = ['Credit', 'credit', 'debt'].includes(el.value), who = f.querySelector('[data-show-customer]'), how = f.querySelector('[data-show-method]'), note = f.querySelector('[data-type-note]');
     who.hidden = !(owes || el.value === 'repayment');
-    if (el.name === 'type') { how.hidden = owes; note.textContent = ''; note.innerHTML = typeNote(el.value); }
+    if (el.name === 'type' && how) { how.hidden = owes; note.textContent = ''; note.innerHTML = typeNote(el.value); }
     return undefined;
   }
-  if (el.name === 'tracking') for (const [k, on] of [['package', el.value === 'package'], ['approx', el.value === 'approx'], ['measured', el.value !== 'approx']]) f.querySelector(`[data-show=${k}]`).hidden = !on;
-  if (el.name === 'prep') f.querySelector('[data-show=batch]').hidden = el.value !== 'batch';
+  if (el.name === 'tracking') for (const [k, on] of [['package', el.value === 'package'], ['approx', el.value === 'approx'], ['measured', el.value !== 'approx']]) f.querySelectorAll(`[data-show=${k}]`).forEach(x => { x.hidden = !on; });
+  if (el.name === 'prep') f.querySelectorAll('[data-show=batch]').forEach(x => { x.hidden = el.value !== 'batch'; });
   if (el.name === 'when' && f.id === 'shopform') f.querySelector('[data-show=day]').hidden = el.value !== 'custom';
   if (el.id === 'chatlang') { ui.chatLang = el.value; saveLocal('iba.chatLang', el.value); return render(); }
   if (el.dataset.own) { if (el.value === '') delete ui.shop.targets[el.dataset.own]; else ui.shop.targets[el.dataset.own] = String(Math.max(0, Math.floor(num(el.value)))); ui.shop.buys = {}; return render(); }
@@ -389,7 +430,9 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.id === 'search') { ui.search = el.value; $('#rows').innerHTML = historyRows(filtered()); }
+  if (el.form && el.form.id === 'quickform' && ['qty', 'amount'].includes(el.name)) saleTotal(el.form);
+  else if (el.id === 'salefind') { ui.quick.find = el.value; $('#picks').innerHTML = picks(); }
+  else if (el.id === 'search') { ui.search = el.value; $('#rows').innerHTML = historyRows(filtered()); }
   else if (el.id === 'ssearch') { ui.ssearch = el.value; render(); }
   else if (el.id === 'chatInput') ui.draft = el.value;
   else if (el.dataset.item && el.tagName === 'INPUT') editItem(el);
@@ -433,12 +476,18 @@ function storeChanged() {
   if (ui.busy) { drawFrame(page()); drawSync(); } else render();
 }
 async function init() {
-  Voice.connect(() => { if (page() === 'assistant') render(); }, r => {
+  const speaking = () => page() === 'assistant' || (page() === 'stock' && ui.voiceFor === 'draft');
+  Voice.connect(() => { if (speaking()) render(); }, r => {
+    if (ui.voiceFor === 'draft') {
+      ui.voiceNote = `${T('Check the words, then tap “Fill in for me”.')}${r.note ? ' ' + I.message(lang, r.note) : ''}`;
+      spoken(r.text); ui.alternatives = r.alternatives || null;
+      return page() === 'stock' ? render() : undefined;
+    }
     clearChatBox();
     ui.draft = r.text; ui.alternatives = r.alternatives || null;
     ui.voiceNote = `${T('Check the words, correct them if needed, then send.')}${r.note ? ' ' + I.message(lang, r.note) : ''}`;
     if (page() === 'assistant') render(); // the browser's own recognition has already finished, so nothing else shows the words
-    setTimeout(() => { const box = $('#chatInput'); if (box) box.focus(); }, 0);
+    return setTimeout(() => { const box = $('#chatInput'); if (box) box.focus(); }, 0);
   });
   window.addEventListener('hashchange', onRoute);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

@@ -31,5 +31,14 @@ test('the words of the browser appear as soon as the owner stops talking', { tim
   // Silence says so, also without a second tap
   await page.click('#mic'); await page.waitForSelector('.voice'); await page.evaluate(() => window.hears(''));
   await page.waitForFunction(() => /Nothing was heard/.test(document.querySelector('main').innerText), null, { timeout: 5000 });
+  // A product can also be described by voice: the words land in the box, and nothing is filled in or saved before the owner says so
+  const products = await page.evaluate(() => state.products.length);
+  await page.evaluate(() => { location.hash = 'stock'; }); await page.click('[data-stab=products]'); await page.click('[data-padd]');
+  await page.click('[data-speak=draft]'); await page.waitForSelector('.voice');
+  await page.evaluate(() => window.hears('cheese toast R20 with two slices of bread'));
+  await page.waitForFunction(() => /cheese toast R20/.test((document.querySelector('#draftform [name=text]') || {}).value || ''), null, { timeout: 5000 });
+  await page.click('#draftform .primary'); await page.waitForSelector('#productform');
+  assert.equal(await page.inputValue('#productform [name=price]'), '20');
+  assert.equal(await page.evaluate(() => state.products.length), products);
   assert.deepEqual(seen.problems, []);
 });

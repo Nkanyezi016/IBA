@@ -3,11 +3,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const L = require('../lib');
+const shop = require('./fixtures/shop');
 const assistant = require('../assistant');
 const A = require('../../shared/assistant');
 const R = require('../../shared/recipes');
 
-const now = L.today(), demo = L.seed(), empty = L.emptyState(), before = JSON.stringify(demo);
+const now = L.today(), demo = shop.seed(), empty = L.emptyState(), before = JSON.stringify(demo);
 const ask = (message, s = demo) => A.localReply({ message, lang: 'auto', fallback: 'en' }, s, now);
 const rows = d => Object.fromEntries(d.rows.map(r => [r.name, [r.qty, r.unit, r.guess]]));
 const env = { ANTHROPIC_API_KEY: 'test' };
@@ -22,7 +23,7 @@ test('a new kota starts from the owner’s own most similar kota, without the fi
 test('what the owner says is used exactly, and is not marked as a guess', () => {
   const d = ask('add a new product called scones R5 with 500g flour, 2 eggs, half a cup sugar and 250 ml milk, makes 12').draft;
   assert.deepEqual([d.name, d.price, d.prep, d.batchSize, d.source], ['Scones', 5, 'batch', 12, 'said']);
-  assert.deepEqual(rows(d), { Flour: [500, 'g', false], Eggs: [2, 'pieces', false], Sugar: [100, 'g', false], Milk: [250, 'ml', false] });
+  assert.deepEqual(rows(d), { Flour: [500, 'g', false], Eggs: [2, 'pieces', false], Sugar: [0.5, 'cup', false], Milk: [250, 'ml', false] });
 });
 test('a typical recipe is marked as a guess, follows the batch size, and never has a price', () => {
   const twenty = ask('I made 2 batches of vetkoek', empty), forty = ask('Add magwinya R2, makes 40', empty).draft;

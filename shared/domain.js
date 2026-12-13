@@ -33,6 +33,16 @@ const DEFAULT_MARGIN = 40;
 const UNITS = { g: { fam: 'mass', f: 1 }, kg: { fam: 'mass', f: 1000 }, ml: { fam: 'vol', f: 1 }, l: { fam: 'vol', f: 1000 } };
 const UNIT_WORDS = { gram: 'g', grams: 'g', gr: 'g', kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg', litre: 'l', litres: 'l', liter: 'l', liters: 'l', lt: 'l', millilitre: 'ml', millilitres: 'ml', mls: 'ml' };
 
+// Amounts people use in a kitchen. They are kept as the owner says them, and never turned into grams.
+// "whole" counts whole things: a quarter of a loaf is 0.25 whole. "little" and "handful" cannot be counted at all.
+const MEASURES = ['whole', 'pieces', 'spoon', 'cup', 'packet', 'bottle', 'little', 'handful'];
+const LOOSE = ['little', 'handful'];
+const PIECES = ['piece', 'pieces', 'unit', 'units', 'item', 'items', 'each'];
+const WHOLE_UNITS = ['loaves', 'pieces', 'packet', 'bottle']; // a shop does not sell half of these
+// The English word that fits the number: 1 loaf, 2 loaves.
+const unitWord = (u, n) => (n > 1 ? { packet: 'packets', bottle: 'bottles', portion: 'portions' }[u] || u : { loaves: 'loaf', pieces: 'piece' }[u] || u);
+const LOAF_PER_KOTA = 0.25; // a kota is a quarter ("kota") of a full loaf: 1 loaf makes 4
+
 class HttpError extends Error {
   constructor(status, message, extra) { super(message); this.status = status; this.extra = extra; }
 }
@@ -137,6 +147,18 @@ function convert(qty, from, to, what = 'this ingredient') {
   return fail(`Cannot convert ${from} to ${to} for ${what}. Use the unit you track ${what} in, or use a compatible unit (g and kg, or ml and l).`);
 }
 
+// How much of an ingredient a recipe line takes, in the unit the ingredient is counted in. Null when that is not known:
+// the owner has not filled it in, or it is a spoon, a handful or another amount that does not convert. Null is never zero.
+const one = u => (u === 'loaf' ? 'loaves' : u === 'loaves' ? u : u.replace(/s$/, ''));
+function amountIn(r, s) {
+  if (!(num(r.qty) > 0)) return null;
+  const f = normUnit(r.unit) || s.unit, t = normUnit(s.unit);
+  if (LOOSE.includes(f)) return null;
+  if (f === t || one(f.toLowerCase()) === one(t.toLowerCase()) || (PIECES.includes(f) && PIECES.includes(t))) return num(r.qty);
+  if (UNITS[f] && UNITS[t] && UNITS[f].fam === UNITS[t].fam) return num(r.qty) * UNITS[f].f / UNITS[t].f;
+  return f === 'whole' && !UNITS[t] && t !== 'portion' ? num(r.qty) : null;
+}
+
 /* ---------- costs (never treat unknown as zero) ---------- */
 const findStock = (state, id) => state.stock.find(x => x.id === id);
 const findProduct = (state, id) => state.products.find(x => x.id === id);
@@ -145,16 +167,21 @@ function ingredientOf(state, id) {
 }
 // Cost of one recipe. Null if any ingredient lacks a cost: an estimate is never presented as a measurement.
 function recipeCost(state, product, times = 1) {
-  let total = 0;
-  const missing = [];
-  for (const r of product.batchIngredients || []) {
+  let total = 0, estimated = false;
+  const missing = [], noAmount = [], noPrice = [], rows = product.batchIngredients || [];
+  if (!rows.length) missing.push('the recipe');
+  for (const r of rows) {
     const s = findStock(state, r.stockId);
     if (!s) { missing.push('a removed ingredient'); continue; }
-    if (s.tracking === 'approx') { missing.push(`${s.name} (estimated)`); continue; }
-    if (s.avgCost == null) { missing.push(s.name); continue; }
-    total += convert(num(r.qty), r.unit || s.unit, s.unit, s.name) * times * s.avgCost;
+    const amount = amountIn(r, s);
+    if (amount == null) noAmount.push(s.name);
+    if (s.tracking === 'approx') { missing.push(`${s.name} (estimated)`); if (amount != null) noPrice.push(s.name); continue; }
+    if (s.avgCost == null) noPrice.push(s.name);
+    if (amount == null || s.avgCost == null) { missing.push(s.name); continue; }
+    if (r.est) estimated = true;
+    total += amount * times * s.avgCost;
   }
-  return { cost: missing.length ? null : r4(total), missing };
+  return { cost: missing.length ? null : r4(total), missing, noAmount, noPrice, estimated };
 }
 // Packaging and extra costs are added per item sold, on top of ingredient cost.
 const perItemExtras = p => r2(num(p.packagingCost) + num(p.extraCost));
@@ -162,14 +189,15 @@ const priceForMargin = (cost, margin) => (cost == null || !(margin >= 0 && margi
 // Everything the Products page shows about one product, from current ingredient prices.
 function costing(state, p) {
   const margin = targetMargin(state);
-  const { cost: recipe, missing } = recipeCost(state, p);
+  const { cost: recipe, missing, noAmount, noPrice, estimated } = recipeCost(state, p);
   const items = p.prep === 'batch' ? Math.max(1, num(p.batchSize)) : 1;
   const ingredients = recipe == null ? null : r4(recipe / items);
   const total = ingredients == null ? null : r4(ingredients + perItemExtras(p));
   const profit = total == null ? null : r2(num(p.price) - total);
   return {
     ingredientCost: ingredients == null ? null : r2(ingredients), batchCost: p.prep === 'batch' && recipe != null ? r2(recipe) : null,
-    extras: perItemExtras(p), total: total == null ? null : r2(total), missing: [...new Set(missing)],
+    extras: perItemExtras(p), total: total == null ? null : r2(total), missing: [...new Set(missing)], noAmount, noPrice, noRecipe: !(p.batchIngredients || []).length,
+    estimated, // true when an amount in the recipe is the owner's guess or IBA's, so the cost is one too
     profit, marginPercent: profit != null && p.price > 0 ? Math.round(profit / p.price * 100) : null,
     targetMargin: margin, suggestedPrice: priceForMargin(total, margin)
   };
@@ -183,6 +211,7 @@ const targetMargin = state => (state.settings && isNum(state.settings.targetMarg
 /* ---------- stock status ---------- */
 function stockStatus(s) {
   if (s.tracking === 'approx') return s.level === 'unknown' ? 'unknown' : s.level === 'empty' ? 'out' : LOW_LEVELS.includes(s.level) ? 'low' : 'ok';
+  if (s.counted === false) return 'unknown'; // never counted or bought yet, which is not the same as empty
   if (num(s.onHand) <= 0) return 'out';
   return s.minQty != null && num(s.onHand) <= num(s.minQty) ? 'low' : 'ok';
 }
@@ -289,8 +318,9 @@ function validateState(state) {
     for (const r of p.batchIngredients || []) {
       const s = stock.get(r.stockId);
       if (!s) { bad('Product', p, 'uses an ingredient that does not exist'); continue; }
+      if (r.qty == null) continue; // the owner does not know it yet
       if (!(qty(r.qty) && r.qty > 0)) bad('Product', p, `has an invalid amount of ${s.name}`);
-      try { convert(1, r.unit || s.unit, s.unit, s.name); } catch { bad('Product', p, `measures ${s.name} in a unit that does not match`); }
+      else if (!MEASURES.includes(r.unit) && amountIn(r, s) == null) bad('Product', p, `measures ${s.name} in a unit that does not match`);
     }
   }
   for (const t of state.tx) {
@@ -338,6 +368,7 @@ function receive(ing, qty, total) {
   ing.onHand = r4(prevQty + qty);
   if (unitPrice != null) ing.lastPrice = r4(unitPrice);
   ing.legacyCost = false;
+  delete ing.counted;
 }
 
 // Collects every shortage first, so the user sees all of them at once.
@@ -346,12 +377,12 @@ function checkShortages(state, needs) {
   for (const [id, need] of Object.entries(needs)) {
     const s = findStock(state, id);
     if (!s) { short.push({ name: 'a removed ingredient', need: r4(need), have: 0, unit: '' }); continue; }
-    if (s.tracking === 'approx') continue; // estimated stock: flagged for checking, never blocks
+    if (s.tracking === 'approx' || s.counted === false) continue; // estimated or never counted: flagged for checking, never blocks
     if (num(s.onHand) + 1e-9 < need) short.push({ name: s.name, need: r4(need), have: r4(s.onHand), unit: s.unit });
   }
   if (short.length) {
     const text = short.map(s => `${s.name}: need ${s.need} ${s.unit}, have ${s.have} ${s.unit}`.trim()).join('; ');
-    fail(`Not enough stock. ${text}. Do a stock check first if the count is wrong.`, 409, { shortages: short });
+    fail(`Not enough stock. ${text}. Do a stock check first if the count is wrong.`, 409, { shortages: short, short: true });
   }
 }
 
@@ -360,21 +391,26 @@ function recipeNeeds(state, product, times) {
   for (const r of product.batchIngredients || []) {
     const s = findStock(state, r.stockId);
     if (!s) fail(`${product.name} uses an ingredient that no longer exists. Edit the product recipe first.`, 409);
-    needs[s.id] = (needs[s.id] || 0) + convert(num(r.qty), r.unit || s.unit, s.unit, s.name) * times;
+    const amount = amountIn(r, s);
+    if (amount != null) needs[s.id] = (needs[s.id] || 0) + amount * times;
   }
   return needs;
 }
 // Deducts what a recipe needs and returns the cost snapshot (null if unknown).
-function consumeRecipe(state, product, times, refId, date, kind, skipChecks = false) {
-  const needs = recipeNeeds(state, product, times);
-  if (!skipChecks) checkShortages(state, needs);
-  let total = 0, complete = true;
+// allowShort: the food was really sold although the count says there is too little. What is there is taken, never more.
+function consumeRecipe(state, product, times, refId, date, kind, allowShort = false) {
+  const needs = recipeNeeds(state, product, times), rows = product.batchIngredients || [];
+  if (!allowShort) checkShortages(state, needs);
+  let total = 0, complete = rows.length > 0 && rows.every(r => amountIn(r, findStock(state, r.stockId)) != null);
+  const guessed = new Set(rows.filter(r => r.est).map(r => r.stockId));
   for (const [id, need] of Object.entries(needs)) {
     const s = findStock(state, id);
     if (s.tracking === 'approx') { complete = false; continue; }
     if (s.avgCost == null) complete = false; else total += need * s.avgCost;
-    s.onHand = r4(num(s.onHand) - need);
-    move(state, { date, kind, ingredientId: id, qty: -need, refId, exact: s.tracking === 'exact', unit: s.unit });
+    if (s.counted === false) continue; // there is no count to take it from
+    const take = Math.min(need, num(s.onHand));
+    s.onHand = r4(num(s.onHand) - take);
+    if (take > 0) move(state, { date, kind, ingredientId: id, qty: -take, refId, exact: s.tracking === 'exact' && !guessed.has(id) && take === need, unit: s.unit });
   }
   return complete ? r2(total) : null;
 }
@@ -396,7 +432,8 @@ function methodInput(v, type) {
 
 /* ---------- sales ---------- */
 // body: { productId, qty, method, customer, date, amount? } or { name, amount, method, customer, date, cost } for custom entries.
-function recordSale(state, body, opts = {}) {
+// allowShort: true saves a sale that really happened although the stock count is too low.
+function recordSale(state, body) {
   const date = entryDate(body.date);
   if (!blank(body.method) && !METHODS.includes(body.method)) fail('Choose how it was paid: Cash, Card, EFT or Credit.');
   const type = body.method === 'Credit' ? 'credit' : 'sale';
@@ -409,12 +446,13 @@ function recordSale(state, body, opts = {}) {
     const amount = blank(body.amount) ? r2(p.price * qty) : moneyInput(body.amount, 'the amount');
     let cost;
     if (p.prep === 'batch') {
-      if (num(p.finished) < qty) fail(`Only ${num(p.finished)} ${p.name} are ready. Record a batch first.`, 409);
-      p.finished = num(p.finished) - qty;
+      if (num(p.finished) < qty && body.allowShort !== true) fail(`Only ${num(p.finished)} ${p.name} are ready. Record a batch first.`, 409, { short: true });
+      const take = Math.min(qty, num(p.finished));
+      p.finished = num(p.finished) - take;
       cost = p.finishedCost == null ? null : r2(qty * p.finishedCost);
-      move(state, { date, kind: 'sell_finished', productId: p.id, qty: -qty, refId: tx.id, exact: true, unit: 'items' });
+      if (take > 0) move(state, { date, kind: 'sell_finished', productId: p.id, qty: -take, refId: tx.id, exact: take === qty, unit: 'items' });
     } else {
-      const ingredientCost = consumeRecipe(state, p, qty, tx.id, date, 'consume_sale', !!opts.skipChecks);
+      const ingredientCost = consumeRecipe(state, p, qty, tx.id, date, 'consume_sale', body.allowShort === true);
       cost = ingredientCost == null ? null : r2(ingredientCost + qty * perItemExtras(p));
     }
     Object.assign(tx, { name: p.name, qty, productId: p.id, amount, cost });
@@ -454,6 +492,7 @@ function createIngredient(state, body) {
   } else {
     const onHand = blank(body.onHand) ? 0 : qtyInput(body.onHand, 'Quantity cannot be negative.', { allowZero: true });
     ing.onHand = 0;
+    if (blank(body.onHand)) ing.counted = false;
     if (onHand > 0) {
       receive(ing, onHand, moneyOrNull(body.totalCost, 'what you paid'));
       move(state, { date: today(), kind: 'opening', ingredientId: ing.id, qty: onHand, refId: ing.id, exact: data.tracking === 'exact', unit: ing.unit });
@@ -467,12 +506,14 @@ function updateIngredient(state, id, body) {
   const data = ingredientInput({ ...ing, ...body }, ing);
   if (state.stock.some(s => s.id !== id && sameName(s.name, data.name))) fail(`${data.name} is already in your list.`, 409);
   const used = state.movements.some(m => m.ingredientId === id && m.kind !== 'opening');
-  if (used && data.tracking !== ing.tracking) fail('This ingredient has stock history, so its tracking method cannot change. Add a new ingredient instead.', 409);
-  if (data.unit !== ing.unit && (used || num(ing.onHand) > 0 || state.products.some(p => (p.batchIngredients || []).some(r => r.stockId === id))))
+  // Something followed by level has no counted history, so the owner can start counting it at any time.
+  const uncounted = ing.tracking === 'approx' && data.tracking !== 'approx';
+  if (used && data.tracking !== ing.tracking && !uncounted) fail('This ingredient has stock history, so its tracking method cannot change. Add a new ingredient instead.', 409);
+  if (data.unit !== ing.unit && !uncounted && (used || num(ing.onHand) > 0 || state.products.some(p => (p.batchIngredients || []).some(r => r.stockId === id))))
     fail('This ingredient has stock history, so its unit cannot change.', 409);
   if (data.tracking !== ing.tracking) {
-    if (data.tracking === 'approx') { ing.onHand = null; ing.level = LEVELS.includes(body.level) ? body.level : 'unknown'; ing.avgCost = null; }
-    else if (ing.tracking === 'approx') { ing.onHand = 0; ing.level = null; }
+    if (data.tracking === 'approx') { ing.onHand = null; ing.level = LEVELS.includes(body.level) ? body.level : 'unknown'; ing.avgCost = null; delete ing.counted; }
+    else if (ing.tracking === 'approx') { ing.onHand = 0; ing.level = null; ing.counted = false; }
   }
   Object.assign(ing, data);
   if (ing.tracking === 'approx' && !blank(body.level)) { if (!LEVELS.includes(body.level)) fail('Choose how much is left from the list.'); ing.level = body.level; }
@@ -512,7 +553,7 @@ function purchase(state, body) {
   const lines = Array.isArray(body.lines) ? body.lines : [];
   if (!lines.length) fail('Add at least one ingredient to this purchase.');
   const built = lines.map(l => {
-    const ing = ingredientOf(state, l && l.stockId);
+    const ing = l && !l.stockId && !blank(l.name) ? ingredientNamed(state, l) : ingredientOf(state, l && l.stockId);
     if (ing.archived) fail(`${ing.name} is archived. Restore it first.`, 409);
     const total = blank(l.total) ? null : moneyInput(l.total, `the amount paid for ${ing.name}`, { allowZero: true });
     if (ing.tracking === 'approx') return { ing, qty: 0, total, approx: true, packs: null };
@@ -525,7 +566,7 @@ function purchase(state, body) {
   for (const b of built) { if (seen.has(b.ing.id)) fail(`${b.ing.name} is listed twice. Combine the lines.`); seen.add(b.ing.id); }
   const p = { id: uid(), date, method, supplier: str(body.supplier, 60), notes: str(body.notes, 200), lines: [], total: null, knownTotal: 0 };
   p.lines = built.map(b => {
-    const before = { onHand: b.ing.onHand ?? null, avgCost: b.ing.avgCost ?? null, lastPrice: b.ing.lastPrice ?? null, level: b.ing.level ?? null };
+    const before = { onHand: b.ing.onHand ?? null, avgCost: b.ing.avgCost ?? null, lastPrice: b.ing.lastPrice ?? null, level: b.ing.level ?? null, ...(b.ing.counted === false ? { counted: false } : {}) };
     if (b.approx) b.ing.level = 'full'; else receive(b.ing, b.qty, b.total);
     move(state, { date, kind: 'purchase', ingredientId: b.ing.id, qty: b.qty, refId: p.id, exact: b.ing.tracking === 'exact', unit: b.ing.unit });
     return { stockId: b.ing.id, name: b.ing.name, qty: b.qty, packs: b.packs, unit: b.ing.unit, total: b.total, unitPrice: b.total != null && b.qty > 0 ? r4(b.total / b.qty) : null, before };
@@ -567,6 +608,7 @@ function deletePurchase(state, id) {
       if (!boughtAgain && l.before) { ing.avgCost = l.before.avgCost; ing.lastPrice = l.before.lastPrice; }
       else if (left > 0 && ing.avgCost != null && l.total != null) ing.avgCost = Math.max(0, r4((num(ing.onHand) * ing.avgCost - l.total) / left));
       ing.onHand = left;
+      if (!boughtAgain && l.before && l.before.counted === false) ing.counted = false;
     }
     move(state, { date: today(), kind: 'reverse', ingredientId: ing.id, qty: -l.qty, refId: p.id, exact: ing.tracking === 'exact', unit: ing.unit });
   }
@@ -592,7 +634,7 @@ function stockCheck(state, body) {
     }
     const observed = r4(qtyInput(l.observed, isNum(l.observed) ? `${ing.name} cannot be negative.` : `Enter how much ${ing.name} you have now.`, { allowZero: true }));
     const before = num(ing.onHand), diff = r4(observed - before);
-    ing.onHand = observed;
+    ing.onHand = observed; delete ing.counted;
     record.lines.push({ ingredientId: ing.id, name: ing.name, before, after: observed, diff, exact: ing.tracking === 'exact', unit: ing.unit, note });
     if (diff !== 0) move(state, { date, kind: 'check', ingredientId: ing.id, qty: diff, refId: record.id, exact: ing.tracking === 'exact', unit: ing.unit, note });
   }
@@ -658,11 +700,13 @@ function deleteProduction(state, id) {
 function ingredientNamed(state, r) {
   const name = str(r.name, 60), found = state.stock.find(s => !s.archived && sameName(s.name, name));
   if (found) return found;
-  const unit = normUnit(r.unit) || 'pieces';
-  return createIngredient(state, { name, tracking: 'exact', unit: unit === 'g' ? 'kg' : unit === 'ml' ? 'l' : unit });
+  const said = normUnit(r.unit), bread = /\b(bread|loaf|bohobe|borotho)\b/i.test(name);
+  // What people buy, not what one portion takes: a spoon of sugar comes from a packet.
+  const unit = { g: 'kg', ml: 'l', spoon: 'packet', cup: 'packet', little: 'packet', handful: 'packet', whole: bread ? 'loaves' : 'pieces', pieces: 'pieces' }[said] || said || (bread ? 'loaves' : 'pieces');
+  return createIngredient(state, { name, tracking: 'exact', unit });
 }
 function productInput(state, body, current) {
-  const name = str(body.name, 60) || fail('Enter the product name.');
+  const name = str(body.name, 100) || fail('Enter the product name.');
   if (!(num(body.price) > 0)) fail('Enter a selling price above zero.');
   const price = moneyInput(body.price, 'the selling price');
   const prep = body.prep || (current && current.prep) || 'made';
@@ -671,14 +715,15 @@ function productInput(state, body, current) {
   const rows = Array.isArray(body.batchIngredients) ? body.batchIngredients : [];
   const batchIngredients = rows.filter(r => r && (r.stockId || !blank(r.name))).map(r => {
     const ing = r.stockId ? ingredientOf(state, r.stockId) : ingredientNamed(state, r);
-    const qty = qtyInput(r.qty, `Enter how much ${ing.name} one ${prep === 'batch' ? 'batch' : 'item'} uses.`);
-    const unit = normUnit(r.unit) || ing.unit;
-    convert(1, unit, ing.unit, ing.name); // rejects incompatible units now, not at sale time
-    return { stockId: ing.id, qty, unit };
+    if (blank(r.qty) && !LOOSE.includes(r.unit)) return { stockId: ing.id, qty: null, unit: ing.unit }; // not known yet: it can be filled in later
+    const qty = LOOSE.includes(r.unit) ? 1 : qtyInput(r.qty, `Enter how much ${ing.name} one ${prep === 'batch' ? 'batch' : 'item'} uses.`);
+    let unit = normUnit(r.unit) || ing.unit;
+    if (unit === 'whole' && amountIn({ qty: 1, unit }, ing) != null) unit = ing.unit;
+    if (!MEASURES.includes(unit) && amountIn({ qty: 1, unit }, ing) == null) convert(1, unit, ing.unit, ing.name); // rejects incompatible units now, not at sale time
+    return { stockId: ing.id, qty, unit, ...(r.est === true ? { est: true } : {}) };
   });
-  if (!batchIngredients.length) fail('Add at least one ingredient to the recipe.');
   if (new Set(batchIngredients.map(r => r.stockId)).size !== batchIngredients.length) fail('An ingredient is listed twice in the recipe. Combine the lines.');
-  return { name, price, prep, batchSize, batchIngredients, packagingCost: moneyOrNull(body.packagingCost, 'the packaging cost') ?? 0, extraCost: moneyOrNull(body.extraCost, 'the other cost') ?? 0 };
+  return { name, price, prep, batchSize, batchIngredients, packagingCost: moneyOrNull(body.packagingCost, 'the packaging cost') ?? 0, extraCost: moneyOrNull(body.extraCost, 'the other cost') ?? 0, note: str(body.note, 160) };
 }
 function createProduct(state, body) {
   const data = productInput(state, body, null);
@@ -821,7 +866,7 @@ function recordItem(state, it) {
   if (!it || typeof it !== 'object') fail('Choose an entry type.');
   const method = it.kind === 'credit' ? 'Credit' : it.method;
   if (it.kind === 'batch') return batch(state, { productId: it.productId, batches: it.qty, date: it.date });
-  if (SALES.includes(it.kind) && it.productId) return recordSale(state, { productId: it.productId, qty: it.qty, amount: it.amount, method, customer: it.customer, date: it.date });
+  if (SALES.includes(it.kind) && it.productId) return recordSale(state, { productId: it.productId, qty: it.qty, amount: it.amount, method, customer: it.customer, date: it.date, allowShort: it.allowShort });
   if (it.kind === 'purchase' && it.stockId) {
     const ing = ingredientOf(state, it.stockId);
     if (ing.tracking === 'approx' || !blank(it.qty)) return purchase(state, { date: it.date, method: method || 'Cash', lines: [{ stockId: it.stockId, qty: it.qty, unit: it.unit, total: it.amount }] });
@@ -866,7 +911,7 @@ function shopping(state, day, budget, targets = {}, forecast = null) {
   const b = blank(budget) ? null : moneyInput(budget, 'the budget', { allowZero: true });
   const weekday = weekdayOf(d);
   const sameDays = Array.from({ length: 4 }, (_, i) => addDays(d, -7 * (i + 1)));
-  const products = [], needs = {}, notes = [];
+  const products = [], needs = {}, notes = [], open = new Set();
   for (const p of state.products.filter(x => !x.archived)) {
     const rows = state.tx.filter(t => t.productId === p.id && SALES.includes(t.type) && sameDays.includes(t.date));
     const days = new Set(rows.map(t => t.date));
@@ -880,8 +925,8 @@ function shopping(state, day, budget, targets = {}, forecast = null) {
     const items = p.prep === 'batch' ? batches * p.batchSize : demand;
     const times = p.prep === 'batch' ? batches : items;
     if (times > 0) for (const r of p.batchIngredients) {
-      const s = findStock(state, r.stockId);
-      if (s) needs[s.id] = (needs[s.id] || 0) + convert(num(r.qty), r.unit || s.unit, s.unit, s.name) * times;
+      const s = findStock(state, r.stockId), amount = s && amountIn(r, s);
+      if (amount != null) needs[s.id] = (needs[s.id] || 0) + amount * times; else if (s && !s.archived) open.add(s.id);
     }
     products.push({ productId: p.id, name: p.name, demand, source, items, ...(p.prep === 'batch' ? { fromStock, batches } : {}) });
   }
@@ -893,12 +938,16 @@ function shopping(state, day, budget, targets = {}, forecast = null) {
       if (need > 0 || low) lines.push({ stockId: s.id, name: s.name, unit: s.unit, tracking: s.tracking, need: r2(need), have: null, level: s.level, buy: null, buyUnit: s.unit, price: null, cost: null, reason: need > 0 ? 'plan' : 'low', note: 'Check this one by hand: its quantity is estimated.' });
       continue;
     }
+    if (s.counted === false) {
+      if (need > 0) lines.push({ stockId: s.id, name: s.name, unit: s.unit, tracking: s.tracking, need: r2(need), have: null, level: 'unknown', buy: null, buyUnit: s.unit, price: null, cost: null, reason: 'plan', note: 'Not counted yet.' });
+      continue;
+    }
     const have = num(s.onHand), keep = s.minQty == null ? 0 : num(s.minQty);
     const short = r4(need + keep - have);
     if (!(need > 0) && !(short > 0 && low)) continue;
     const pack = s.tracking === 'package';
     const packs = pack ? Math.ceil(Math.max(0, short) / s.packSize - 1e-9) : null;
-    const buy = pack ? packs * s.packSize : Math.max(0, short);
+    const buy = pack ? packs * s.packSize : WHOLE_UNITS.includes(s.unit) ? Math.ceil(Math.max(0, short) - 1e-9) : Math.max(0, short);
     const unitPrice = s.lastPrice ?? s.avgCost ?? s.estPrice ?? null;
     const price = unitPrice == null ? null : r2(pack ? unitPrice * s.packSize : unitPrice);
     const cost = buy <= 0 ? 0 : unitPrice == null ? null : r2(unitPrice * buy);
@@ -918,6 +967,8 @@ function shopping(state, day, budget, targets = {}, forecast = null) {
   const unknownCount = priced.filter(l => l.cost == null).length;
   return {
     day: d, products, lines, notes,
+    // Used by what is planned, but how much is not known. The owner looks at the shelf.
+    lookAt: [...open].filter(id => !lines.some(l => l.stockId === id)).map(id => findStock(state, id).name),
     subtotal: known, incomplete: unknownCount > 0 || lines.some(l => l.buy === null), unknownCount,
     budget: b, remaining: b == null ? null : r2(b - known), shortfall: b == null ? null : r2(Math.max(0, known - b))
   };
@@ -1026,16 +1077,16 @@ function previewItems(state, items) {
       return { ok: true, amount: r.amount ?? r.total ?? null, cost: r.cost ?? null, produced: r.produced ?? null };
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
-      return { ok: false, error: e.message };
+      return { ok: false, error: e.message, short: !!(e.extra && e.extra.short) };
     }
   });
 }
 
 return {
-  VERSION, TX_TYPES, ENTRY_TYPES, PAY_METHODS, METHODS, TRACKING, LEVELS, LOW_LEVELS, SALES, OWING, DAY_STATUS, WEEKDAYS, DATE_RE, ID_RE, UNITS, MAX_BULK, DEFAULT_MARGIN, LABEL_FALLBACK,
+  VERSION, TX_TYPES, ENTRY_TYPES, PAY_METHODS, METHODS, TRACKING, LEVELS, LOW_LEVELS, SALES, OWING, DAY_STATUS, WEEKDAYS, DATE_RE, ID_RE, UNITS, MAX_BULK, DEFAULT_MARGIN, LABEL_FALLBACK, unitWord, MEASURES, LOOSE, LOAF_PER_KOTA,
   HttpError, num, isNum, r2, r4, cents, sumMoney, str, uid, randomId, withRequest, clone, fmtR,
   today, hourNow, timeOf, isDate, addDays, daysBetween, weekdayOf, weekStart, monthStart, dateOr, entryDate, checkRange,
-  normUnit, convert, ingredientOf, findStock, findProduct, recipeCost, perItemCost, costing, perItemExtras, priceForMargin, targetMargin, stockStatus, stockValue,
+  normUnit, convert, amountIn, ingredientOf, findStock, findProduct, recipeCost, perItemCost, costing, perItemExtras, priceForMargin, targetMargin, stockStatus, stockValue,
   normalize, migrate, emptyState, withDefaults, validateState,
   move, receive, checkShortages, recipeNeeds, consumeRecipe, recordSale, ingredientInput, createIngredient, updateIngredient, archiveIngredient, deleteIngredient,
   purchase, deletePurchase, stockCheck, batch, deleteProduction, productInput, createProduct, updateProduct, deleteProduct,

@@ -1,6 +1,7 @@
 # Business data never goes into version control
 backend/data/*
 !backend/data/.gitkeep
+backend/demo-data/
 *.db
 *.db-wal
 *.db-shm

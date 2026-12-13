@@ -1,7 +1,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
-const { launch, startServer, watch, overflow } = require('./helpers');
+const { launch, startServer, watch, overflow, sell } = require('./helpers');
 
 let server, browser;
 before(async () => { server = await startServer(); browser = await launch(); });
@@ -17,6 +17,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     const go = async p => { await page.click(`#nav a[href="#${p}"]`); await page.waitForFunction(x => document.querySelector(`#nav a[href="#${x}"]`).classList.contains('on'), p); assert.deepEqual(await overflow(page), [], `${p} is too wide`); };
     const text = s => page.locator(s).innerText();
     const stab = k => page.click(`.subtabs [data-stab="${k}"]`);
+    const saved = async button => { const [file] = await Promise.all([page.waitForEvent('download'), page.click(button)]); return { name: file.suggestedFilename(), text: require('node:fs').readFileSync(await file.path(), 'latin1') }; };
     const metric = async label => (await page.locator('.metric', { hasText: label }).first().locator('strong').innerText()).replace(/\s/g, ' ');
 
     await t.test('1-2. opens the app and creates a business', async () => {
@@ -36,45 +37,48 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       for (const [n, unit, qty, cost, min] of [['Bread', 'loaves', '10', '150', ''], ['Potatoes', 'kg', '10', '100', '2']]) {
         await page.click('[data-sadd]');
         await page.fill('#ingredientform [name=name]', n);
-        await page.fill('#ingredientform [name=unit]', unit);
+        await page.selectOption('#ingredientform [name=unit]', unit);
         await page.fill('#ingredientform [name=onHand]', qty);
         await page.fill('#ingredientform [name=totalCost]', cost);
-        await page.fill('#ingredientform [name=minQty]', min);
+        if (min) { await page.click('#ingredientform .more summary'); await page.fill('#ingredientform [name=minQty]', min); }
         await page.click('#ingredientform .primary');
         await page.waitForSelector(`.ingcard:has-text("${n}")`);
       }
-      assert.equal(await metric('Estimated stock value'), 'R250.00');
+      assert.equal(await metric('What your stock is worth'), 'R250.00');
     });
     await t.test('4. creates a product with a recipe', async () => {
       await stab('products');
       await page.click('[data-padd]');
+      await page.click('[data-manual]');
       await page.fill('#productform [name=name]', 'Kota');
       await page.fill('#productform [name=price]', '30');
-      await page.fill('#productform [name=packagingCost]', '1.50');
-      await page.locator('#productform [data-row]').nth(0).locator('[name=rid]').selectOption({ label: 'Bread (loaves)' });
-      await page.locator('#productform [data-row]').nth(0).locator('[name=rqty]').fill('0.25');
+      await page.locator('#productform [data-row]').nth(0).locator('[name=rid]').selectOption({ label: 'Bread' });
+      await page.locator('#productform [data-row]').nth(0).locator('[name=ramount]').selectOption('quarter');
       await page.click('[data-addrow=recipe]');
-      await page.locator('#productform [data-row]').nth(1).locator('[name=rid]').selectOption({ label: 'Potatoes (kg)' });
-      await page.locator('#productform [data-row]').nth(1).locator('[name=rqty]').fill('200');
+      await page.locator('#productform [data-row]').nth(1).locator('[name=rid]').selectOption({ label: 'Potatoes' });
+      await page.locator('#productform [data-row]').nth(1).locator('[name=ramount]').selectOption('exact');
+      await page.locator('#productform [data-row]').nth(1).locator('[name=rnum]').fill('200');
       await page.locator('#productform [data-row]').nth(1).locator('[name=runit]').selectOption('g');
+      await page.click('#productform .more summary');
+      await page.fill('#productform [name=packagingCost]', '1.50');
       await page.click('#productform .primary >> text=Save');
-      await page.waitForSelector('.panel:has-text("Costing complete")');
+      await page.waitForSelector('.product .keep');
       // 0.25 x R15 + 0.2 kg x R10 + R1.50 packaging = R7.25, so R22.75 is left of R30
-      assert.match(await text('.panel:has-text("Costing complete")'), /R22\.75 \(76%\)/);
+      assert.match(await text('.product .keep'), /R22\.75 from each one \(76%\)/);
     });
     await t.test('5. records a sale, and a double tap saves it once', async () => {
       await go('money');
-      await page.click('[data-quick]');
-      await page.fill('#quickform [name=qty]', '2');
-      await page.evaluate(() => { const b = document.querySelector('#quickform .primary'); b.click(); b.click(); });
+      await sell(page, { qty: 2 });
+      assert.equal(await page.evaluate(() => state.tx.length), 0, 'nothing is saved before the owner says yes');
+      await page.evaluate(() => { const b = document.querySelector('#quickform .step2 .primary'); b.click(); b.click(); });
       await page.waitForSelector('#quickform', { state: 'detached' });
-      assert.equal(await metric('Sales'), 'R60.00');
-      assert.equal(await page.locator('#rows tbody tr:not(.day)').count(), 1);
+      assert.equal(await metric('Money from sales'), 'R60.00');
+      assert.equal(await page.locator('#rows .tx').count(), 1);
+      assert.match(await text('#rows .day'), /^Today · .*Sales R60\.00/s);
       assert.match(await page.locator('#rows .day').innerText(), /^Today · [\s\S]*Sales R60\.00/);
     });
     await t.test('6. records an expense, and keeps what was typed when it is refused', async () => {
-      await page.click('[data-add]');
-      await page.selectOption('#txform [name=type]', 'expense');
+      await page.click('.bigbtn[data-spend]');
       await page.fill('#txform [name=name]', 'Transport');
       await page.fill('#txform [name=amount]', '20');
       await page.evaluate(() => { document.querySelector('#txform [name=date]').removeAttribute('max'); document.querySelector('#txform [name=date]').value = '2099-01-01'; });
@@ -88,27 +92,31 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       await page.waitForSelector('#txform', { state: 'detached' });
     });
     await t.test('7-8. records a credit sale and a part repayment', async () => {
-      await page.click('[data-quick]');
-      await page.selectOption('#quickform [name=method]', 'Credit');
-      await page.fill('#quickform [name=customer]', 'Thabo');
-      await page.click('#quickform .primary');
+      await sell(page, { customer: 'Thabo' });
+      await page.click('#quickform .step2 .primary');
       await page.waitForSelector('[data-repay=Thabo]');
       await page.click('[data-repay=Thabo]');
       await page.fill('#txform [name=amount]', '10');
       await page.click('#txform .primary');
       await page.waitForSelector('#txform', { state: 'detached' });
-      assert.equal(await metric('Outstanding credit'), 'R20.00');
+      assert.equal(await text('#credit .bigmoney'), 'R20.00');
     });
     await t.test('9. the financial records add up', async () => {
       // sales 60 + 30 = 90, food cost 3 x 7.25 = 21.75, expense 20, so profit 48.25; received 60 + 10 = 70
-      assert.equal(await metric('Sales'), 'R90.00');
-      assert.equal(await metric('Money received'), 'R70.00');
-      assert.equal(await metric('Estimated profit'), 'R48.25');
+      assert.equal(await metric('Money from sales'), 'R90.00');
+      assert.equal(await metric('Money you received'), 'R70.00');
+      assert.equal(await metric('Profit (estimate)'), 'R48.25');
+      // The history is saved from the Money page itself, as a PDF and for Excel.
+      const pdf = await saved('[data-pdf=history]');
+      assert.match(pdf.name, /^IBA-history\.pdf$/); assert.match(pdf.text, /^%PDF-1\.4/);
+      for (const words of ['(Transaction history)', '(2 \xd7 Kota)', '(R90.00)', '(-R20.00)', '(R48.25)', 'Thabo)']) assert.ok(pdf.text.includes(words), words);
+      assert.match((await saved('[data-csv=history]')).text, /Transport/);
       await page.click('[data-go=records]');
       await page.waitForSelector('#statement');
       assert.equal(await metric('Estimated profit'), 'R48.25');
       const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-csv]')]);
       assert.match(file.suggestedFilename(), /^IBA-records.*\.csv$/);
+      assert.match((await saved('[data-pdf=records]')).text, /^%PDF/);
       assert.deepEqual(await overflow(page), []);
     });
     await t.test('10. asks the assistant about profit', async () => {
@@ -155,13 +163,14 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       await page.waitForSelector('#nav a');
       assert.match(await text('#sync'), /offline/i);
       await go('money');
-      assert.equal(await metric('Outstanding credit'), 'R20.00');
-      await page.click('[data-quick]');
-      await page.click('#quickform .primary');
+      assert.equal(await text('#credit .bigmoney'), 'R20.00');
+      await sell(page);
+      await page.click('#quickform .step2 .primary');
       await page.waitForSelector('#quickform', { state: 'detached' });
       await page.click('#sync summary');
       assert.match(await text('#sync'), /1 change\(s\) waiting to sync[\s\S]*Saved on this device/);
       await page.waitForSelector('#rows .tag:has-text("Waiting to sync")');
+      assert.match((await saved('[data-pdf=history]')).text, /^%PDF/, 'the history can be saved without a connection');
       // the local assistant still works
       await go('assistant');
       await page.fill('#chatInput', 'spent R15 on airtime');
