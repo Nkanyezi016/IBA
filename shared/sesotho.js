@@ -182,8 +182,6 @@ const UI = {
   'This month': 'Kgwedi ena',
   'Last month': 'Kgwedi e fetileng',
   'All dates': 'Matsatsi ohle',
-  'Download CSV': 'Laolla CSV',
-  'Print / save as PDF': 'Hatisa / boloka e le PDF',
   'Back to Money': 'Kgutlela ho Tjhelete',
   'Busy': 'Le phathahane',
   'Quiet': 'Le kgutsitse',
@@ -749,7 +747,17 @@ const UI = {
   'cup': 'kopi',
   'spoon': 'kgaba',
   // Simplified screens
-  'So you do not run out': 'Hore di se ke tsa o fella'
+  'So you do not run out': 'Hore di se ke tsa o fella',
+  // Simplified screens
+  'Save a copy of your history': 'Boloka khopi ya nalane ya hao',
+  'Save as PDF': 'Boloka e le PDF',
+  'Save for Excel (CSV)': 'Boloka bakeng sa Excel (CSV)',
+  'Transaction history': 'Nalane ya ditransekshene',
+  'Saved on {date}': 'E bolokilwe ka {date}',
+  'At the end of this period': 'Qetellong ya nako ena',
+  'Page {n} of {of}': 'Leqephe {n} ho {of}',
+  'Print': 'Hatisa',
+  'The file is saved. Look in your downloads.': 'Faele e bolokilwe. Sheba ho di-download tsa hao.'
 };
 
 /* ---------- the assistant's questions and answers ---------- */
@@ -904,7 +912,7 @@ const ANSWERS = {
   'Keep doing what works, and make sure you have stock for your busy days.': 'Tswela pele ka se sebetsang, o be le setoko bakeng sa matsatsi a hao a phathahaneng.',
   'That is a decision I cannot make for you. I am a business helper, not a registered financial adviser, accountant or lawyer.': 'Ke qeto eo nke keng ka o etsetsa yona. Ke mothusi wa kgwebo, e seng moeletsi wa ditjhelete, akhaontente kapa ramolao ya ngodisitsweng.',
   'Loans, tax, investments and contracts have rules and risks that your records do not show.': 'Dikadimo, lekgetho, matsete le dikonteraka di na le melao le dikotsi tseo direkoto tsa hao di sa di bontsheng.',
-  'Download your statement from Money → Financial records and take it to a qualified person, for example a registered accountant, SARS or your bank.': 'Laolla setatemente sa hao ho Tjhelete → Direkoto tsa tjhelete o se ise ho motho ya nang le thuto, mohlala akhaontente e ngodisitsweng, SARS kapa banka ya hao.',
+  'Save your history as a PDF on the Money page and take it to a qualified person, for example a registered accountant, SARS or your bank.': 'Boloka nalane ya hao e le PDF leqepheng la Tjhelete mme o e ise ho motho ya nang le thuto, mohlala akhaontente e ngodisitsweng, SARS kapa banka ya hao.',
   'I do not understand that question. I can tell you about sales, profit, money owed to you, expenses, prices, stock, what to make tomorrow and how to grow.': 'Ha ke utlwisise potso eo. Nka o bolella ka dithekiso, phaello, tjhelete eo o e kolotwang, ditshenyehelo, ditheko, setoko, seo o ka se etsang hosane le kamoo o ka hodisang kgwebo.',
   'No spending is recorded for {when}.': 'Ha ho ditshenyehelo tse ngotsweng {when}.',
   'You spent {total} {when}.': 'O sebedisitse {total} {when}.',

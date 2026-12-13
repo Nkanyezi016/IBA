@@ -9,6 +9,7 @@ There is no build step. The scripts load in the order of `index.html`, after the
 | `core.js` | Small helpers: text, money, dates, safe HTML |
 | `store.js` | Talks to the server, keeps records for offline use and sends waiting entries |
 | `voice.js` | Microphone |
+| `pdf.js` | Makes the PDF of the history on the device |
 | `pages.js`, `stock.js` | What each page looks like |
 | `app.js` | What happens when the owner taps, types or sends |
 | `sw.js` | Lets the app open without internet. It never stores answers from `/api/` |

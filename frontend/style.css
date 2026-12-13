@@ -226,3 +226,4 @@ details.panel>summary{font-weight:600;color:var(--dark)}
   .tag{font-size:13px}
 }
 .sectionhead:has(>.close){flex-wrap:nowrap;align-items:flex-start}.sectionhead>.close{flex:none;margin-top:-6px}
+.savebox{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--line)}.savebox label{min-width:200px}

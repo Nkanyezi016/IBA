@@ -17,6 +17,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     const go = async p => { await page.click(`#nav a[href="#${p}"]`); await page.waitForFunction(x => document.querySelector(`#nav a[href="#${x}"]`).classList.contains('on'), p); assert.deepEqual(await overflow(page), [], `${p} is too wide`); };
     const text = s => page.locator(s).innerText();
     const stab = k => page.click(`.subtabs [data-stab="${k}"]`);
+    const saved = async button => { const [file] = await Promise.all([page.waitForEvent('download'), page.click(button)]); return { name: file.suggestedFilename(), text: require('node:fs').readFileSync(await file.path(), 'latin1') }; };
     const metric = async label => (await page.locator('.metric', { hasText: label }).first().locator('strong').innerText()).replace(/\s/g, ' ');
 
     await t.test('1-2. opens the app and creates a business', async () => {
@@ -105,11 +106,17 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       assert.equal(await metric('Money from sales'), 'R90.00');
       assert.equal(await metric('Money you received'), 'R70.00');
       assert.equal(await metric('Profit (estimate)'), 'R48.25');
+      // The history is saved from the Money page itself, as a PDF and for Excel.
+      const pdf = await saved('[data-pdf=history]');
+      assert.match(pdf.name, /^IBA-history\.pdf$/); assert.match(pdf.text, /^%PDF-1\.4/);
+      for (const words of ['(Transaction history)', '(2 \xd7 Kota)', '(R90.00)', '(-R20.00)', '(R48.25)', 'Thabo)']) assert.ok(pdf.text.includes(words), words);
+      assert.match((await saved('[data-csv=history]')).text, /Transport/);
       await page.click('[data-go=records]');
       await page.waitForSelector('#statement');
       assert.equal(await metric('Estimated profit'), 'R48.25');
       const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-csv]')]);
       assert.match(file.suggestedFilename(), /^IBA-records.*\.csv$/);
+      assert.match((await saved('[data-pdf=records]')).text, /^%PDF/);
       assert.deepEqual(await overflow(page), []);
     });
     await t.test('10. asks the assistant about profit', async () => {
@@ -163,6 +170,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       await page.click('#sync summary');
       assert.match(await text('#sync'), /1 change\(s\) waiting to sync[\s\S]*Saved on this device/);
       await page.waitForSelector('#rows .tag:has-text("Waiting to sync")');
+      assert.match((await saved('[data-pdf=history]')).text, /^%PDF/, 'the history can be saved without a connection');
       // the local assistant still works
       await go('assistant');
       await page.fill('#chatInput', 'spent R15 on airtime');

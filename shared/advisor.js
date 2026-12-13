@@ -392,7 +392,7 @@ const TOPICS = {
     return answer('regulated', {
       see: [['That is a decision I cannot make for you. I am a business helper, not a registered financial adviser, accountant or lawyer.', {}]],
       why: [['Loans, tax, investments and contracts have rules and risks that your records do not show.', {}]],
-      act: [['Download your statement from Money → Financial records and take it to a qualified person, for example a registered accountant, SARS or your bank.', {}]]
+      act: [['Save your history as a PDF on the Money page and take it to a qualified person, for example a registered accountant, SARS or your bank.', {}]]
     });
   },
   unknown() {

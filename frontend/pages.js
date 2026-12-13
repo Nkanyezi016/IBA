@@ -54,9 +54,10 @@ function signInView() {
 
 /* ---------- Home ---------- */
 // The food cost of a sale is not always known. Then the profit is shown as "under" what is left without it, never as an exact amount.
+const underProfit = t => T('Under {amount}', { amount: money(r2(t.knownGrossProfit + t.unknownCostSales - t.expenses)) });
 function profitMetric(t, label) {
   if (t.costKnown) return metric(label, money(t.estimatedProfit), tr('After food and other costs'));
-  return metric(label, tr('Under {amount}', { amount: money(r2(t.knownGrossProfit + t.unknownCostSales - t.expenses)) }), tr('Not complete: some food costs are not known yet'));
+  return metric(label, esc(underProfit(t)), tr('Not complete: some food costs are not known yet'));
 }
 function savedBox() {
   const s = ui.saved;
@@ -94,14 +95,17 @@ const methodOptions = (list, chosen) => list.map(m => option(m, T(METHOD_NAMES[m
 const lastMethod = () => { const m = readLocal('iba.method'); return D.PAY_METHODS.includes(m) ? m : 'Cash'; };
 const payPicker = (list, chosen) => { const on = list.includes(chosen) ? chosen : lastMethod(); return `<fieldset class="pay" data-show-method><legend>${tr('How was it paid?')}</legend>${list.map(m => `<label><input type="radio" name="method" value="${m}" ${m === on ? 'checked' : ''} ${list.includes('Credit') ? 'data-needs-customer' : ''}><span>${m === 'Credit' ? tr('Credit (pays later)') : tr(METHOD_NAMES[m])}</span></label>`).join('')}</fieldset>`; };
 const MORE_ROWS = 10;
+// What happened on one day, or in any other list of entries: "Sales R60.00 · Spent R20.00".
+function sumsLine(list) {
+  const sales = D.totals(list).sales, sum = types => D.sumMoney(list.filter(x => types.includes(x.type)).map(x => x.amount)), spent = sum(['expense', 'purchase']), repaid = sum(['repayment']);
+  return [sales > 0 && T('Sales {amount}', { amount: money(sales) }), spent > 0 && T('Spent {amount}', { amount: money(spent) }), repaid > 0 && T('Repaid {amount}', { amount: money(repaid) })].filter(Boolean).join(' · ');
+}
 // The history, divided by date. The last day that fits is always shown in full.
 function historyRows(rows) {
   const show = ui.allRows || rows.length <= MORE_ROWS ? rows : rows.filter(x => x.date >= rows[MORE_ROWS - 1].date), now = today();
   const heading = d => {
-    const list = rows.filter(x => x.date === d), t = D.totals(list), sum = types => D.sumMoney(list.filter(x => types.includes(x.type)).map(x => x.amount)), spent = sum(['expense', 'purchase']), repaid = sum(['repayment']);
     const name = d === now ? `${T('Today')} · ` : d === addDays(now, -1) ? `${T('Yesterday')} · ` : '', year = d.slice(0, 4) === now.slice(0, 4) ? '' : ' ' + d.slice(0, 4);
-    const sums = [t.sales > 0 && T('Sales {amount}', { amount: money(t.sales) }), spent > 0 && T('Spent {amount}', { amount: money(spent) }), repaid > 0 && T('Repaid {amount}', { amount: money(repaid) })].filter(Boolean).join(' · ');
-    return `<b>${esc(name + longDate(d) + year)}</b><small>${esc(sums)}</small>`;
+    return `<b>${esc(name + longDate(d) + year)}</b><small>${esc(sumsLine(rows.filter(x => x.date === d)))}</small>`;
   };
   return txList(show, heading) + (show.length < rows.length ? `<div class="actions"><button class="secondary" data-allrows="1">${tr('Show all {n} entries', { n: rows.length })}</button></div>` : '');
 }
@@ -190,6 +194,28 @@ function txForm() {
 const typeNote = type => ({ debt: tr('Money a customer already owed you before you used IBA. It is not counted as a sale.'), repayment: tr('A repayment is money received for an earlier credit sale. It is not a new sale.'), credit: tr('The sale counts now. The money counts when the customer pays.'), expense: tr('If you bought ingredients, use “I bought something” in Stock, so your food costs stay right.') }[type] || '');
 const BIG_ICON = d => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const BIG = { sale: BIG_ICON('<path d="M12 5v14M5 12h14"/>'), spend: BIG_ICON('<path d="M5 12h14"/>'), back: BIG_ICON('<path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), other: BIG_ICON('<path d="M4 20h4L19 9l-4-4L4 16z"/>') };
+/* ---------- keeping a copy of the history ---------- */
+const RANGES = { all: K('All dates'), month: K('This month'), last: K('Last month') };
+function rangeDates(k) {
+  const now = today(), m = D.monthStart(now);
+  return k === 'month' ? [m, now] : k === 'last' ? [D.monthStart(addDays(m, -1)), addDays(m, -1)] : ['', ''];
+}
+const saveHistory = () => `<div class="savebox"><label>${tr('Save a copy of your history')}<select id="hrange">${Object.entries(RANGES).map(([k, l]) => option(k, T(l), ui.hrange)).join('')}</select></label>
+    <div class="actions"><button class="primary" data-pdf="history">${tr('Save as PDF')}</button><button class="secondary" data-csv="history">${tr('Save for Excel (CSV)')}</button></div></div>`;
+// The text of the PDF: the same figures and words as on the Money page, for the chosen dates.
+function historyDoc(from, to) {
+  const list = newestFirst(state.tx.filter(x => (!from || x.date >= from) && (!to || x.date <= to))), t = D.totals(list), owed = D.sumMoney(D.balances(state.tx.filter(x => !to || x.date <= to)).map(b => b.balance));
+  const full = d => `${longDate(d)} ${d.slice(0, 4)}`, days = [...new Set(list.map(x => x.date))];
+  return {
+    title: T('Transaction history'), note: session.business.demo ? T('Made-up demo data: do not use it for banks or tax.') : '',
+    about: [session.business.name, from || to ? T('{from} to {to}', { from: from ? full(from) : { t: 'the start' }, to: to ? full(to) : { t: 'today' } }) : days.length ? T('{from} to {to}', { from: full(days[days.length - 1]), to: full(days[0]) }) : T('All recorded dates'), T('Saved on {date}', { date: full(today()) })],
+    summary: [[T('Money from sales'), money(t.sales), T('Cash, card, EFT and credit')], [T('Money you received'), money(t.moneyReceived), T('Cash, card and EFT')], [T('Money spent'), money(t.moneyPaidOut), T('Ingredients and other costs')],
+      t.costKnown ? [T('Profit (estimate)'), money(t.estimatedProfit), T('After food and other costs')] : [T('Profit (estimate)'), underProfit(t), T('Not complete: some food costs are not known yet')],
+      [T('Money customers owe you'), money(owed), to ? T('At the end of this period') : '']],
+    days: days.map(d => { const rows = list.filter(x => x.date === d); return { name: full(d), sums: sumsLine(rows), rows: rows.map(x => ({ name: `${x.qty ? x.qty + ' × ' : ''}${entryName(x)}`, about: [T(TYPE_NAMES[x.type]), ['credit', 'debt'].includes(x.type) ? '' : T(METHOD_NAMES[x.method]), x.customer, x.incomplete ? T('Some amounts are missing') : ''].filter(Boolean).join(' · '), amount: (['expense', 'purchase'].includes(x.type) ? '-' : '') + money(x.amount) })) }; }),
+    empty: T('No entries in this period.'), page: (n, of) => T('Page {n} of {of}', { n, of })
+  };
+}
 function moneyView() {
   const t = D.totals(state.tx.filter(x => x.date >= D.monthStart(today()))), owed = D.sumMoney(D.balances(state.tx).map(b => b.balance)), rows = filtered(), kind = ui.txf && ui.txf.fixed;
   const big = (attr, icon, label, on) => `<button class="bigbtn ${on ? 'on' : ''}" data-${attr}="1">${icon}<span>${label}</span></button>`;
@@ -201,6 +227,7 @@ function moneyView() {
     <details class="panel section"><summary>${tr('Show how this is worked out')}</summary>${profitPanel(t)}</details></section>
   <section class="panel section" id="credit"><h2>${tr('Money customers owe you')}</h2>${creditRows()}</section>
   <section class="panel section" id="history"><div class="sectionhead"><h2>${tr('Everything you recorded')}</h2></div>
+    ${state.tx.length ? saveHistory() : ''}
     ${state.tx.length ? `<div class="actions toolbar"><input id="search" type="search" aria-label="${tr('Search records')}" placeholder="${tr('Search records')}" value="${esc(ui.search)}" style="max-width:260px"><select id="txfilter" aria-label="${tr('Show')}" style="max-width:220px">${['all', ...D.TX_TYPES].map(k => option(k, k === 'all' ? T('Everything') : T(TYPE_NAMES[k]), ui.filter)).join('')}</select></div>` : ''}
     <div id="rows">${historyRows(rows)}</div></section>`;
 }
@@ -227,7 +254,7 @@ function recordsView() {
     <label>${tr('To')}<input type="date" name="to" value="${esc(ui.rto)}"></label>
     <div class="actions wide"><button class="primary">${tr('Show records')}</button>
       <button type="button" class="secondary" data-rperiod="month">${tr('This month')}</button><button type="button" class="secondary" data-rperiod="last">${tr('Last month')}</button><button type="button" class="secondary" data-rperiod="all">${tr('All dates')}</button></div>
-  </form><div class="actions"><button class="primary" data-csv="1" ${d ? '' : 'disabled'}>${tr('Download CSV')}</button><button class="secondary" data-print="1">${tr('Print / save as PDF')}</button><button class="link" data-go="money">← ${tr('Back to Money')}</button></div></section>
+  </form><div class="actions"><button class="primary" data-pdf="records" ${d ? '' : 'disabled'}>${tr('Save as PDF')}</button><button class="secondary" data-csv="records" ${d ? '' : 'disabled'}>${tr('Save for Excel (CSV)')}</button><button class="link" data-print="1">${tr('Print')}</button><button class="link" data-go="money">← ${tr('Back to Money')}</button></div></section>
   <div id="statement">${body}</div>`;
 }
 

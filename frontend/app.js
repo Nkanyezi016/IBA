@@ -310,6 +310,15 @@ const form = form0;
 const entry = (fixed, data) => { ui.txf = form({ fixed, data }); ui.quick = null; ui.saved = null; ui.scrollTo = 'quicksale'; openPage('money'); };
 // The spoken words go into the box where the owner describes a product, so they can be corrected first.
 function spoken(text) { if (!ui.prodForm) return; ui.prodForm.words = text; ui.prodForm.describe = newId(); ui.alternatives = null; render(); }
+// Saving a file on the device. The dates come from the Money page or from the full records.
+const saveDates = from => { if (from === 'history') return rangeDates(ui.hrange); const r = D.checkRange(ui.rfrom, ui.rto); return [r.from, r.to]; };
+function download(data, type, name, from, to, ending) {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([data], { type }));
+  a.href = url; a.download = `IBA-${session.business.demo ? 'DEMO-' : ''}${name}${from ? '-' + from : ''}${to ? '-to-' + to : ''}.${ending}`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast(T('The file is saved. Look in your downloads.'));
+}
 const CLICKS = {
   go: (v, a) => { if (a.scrollto) ui.scrollTo = a.scrollto; if (a.stab) ui.stockTab = a.stab; if (a.shopday) ui.shop.when = 'tomorrow'; openPage(v); },
   auth: v => { ui.auth = v; render(); },
@@ -339,13 +348,10 @@ const CLICKS = {
   edit: v => { ui.txf = form({ edit: v }); ui.quick = null; ui.scrollTo = 'quicksale'; openPage('money'); },
   repay: v => entry('repayment', { customer: v }),
   del: v => { const x = state.tx.find(e => e.id === v); if (x) act(x.purchaseId ? T('Delete this purchase? The ingredients are taken off your stock again.') : x.productId ? T('Delete this sale? The stock it used is put back.') : T('Delete this entry? This cannot be undone.'), 'DELETE', `/api/transactions/${v}`, {}, T('The entry was deleted.')); },
-  rperiod: v => { const now = today(), m = D.monthStart(now); [ui.rfrom, ui.rto] = v === 'month' ? [m, now] : v === 'last' ? [D.monthStart(addDays(m, -1)), addDays(m, -1)] : ['', '']; render(); },
+  rperiod: v => { [ui.rfrom, ui.rto] = rangeDates(v); render(); },
   print: () => window.print(),
-  csv: () => {
-    const a = document.createElement('a'), url = URL.createObjectURL(new Blob(['\ufeff' + D.toCSV(D.records(state, ui.rfrom, ui.rto))], { type: 'text/csv;charset=utf-8' }));
-    a.href = url; a.download = `IBA-${session.business.demo ? 'DEMO-' : ''}records${ui.rfrom ? '-' + ui.rfrom : ''}${ui.rto ? '-to-' + ui.rto : ''}.csv`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  },
+  pdf: v => { const [from, to] = saveDates(v); download(IBAPdf.historyPdf(historyDoc(from, to)), 'application/pdf', 'history', from, to, 'pdf'); },
+  csv: v => { const [from, to] = saveDates(v); download('\ufeff' + D.toCSV(D.records(state, from, to)), 'text/csv;charset=utf-8', 'records', from, to, 'csv'); },
   // Insights
   day: (v, a) => act(null, 'POST', '/api/days', { date: v, status: a.status }, T('The day is saved. The estimate is updated.')),
   // Assistant
@@ -404,6 +410,7 @@ function purchaseTotal() {
 document.addEventListener('change', e => {
   const el = e.target, f = el.form;
   if (['ramount', 'rnum', 'runit', 'rest'].includes(el.name)) return recipeRowChanged(el);
+  if (el.id === 'hrange') { ui.hrange = el.value; return undefined; }
   if (el.id === 'txfilter') { ui.filter = el.value; ui.allRows = false; $('#rows').innerHTML = historyRows(filtered()); return undefined; }
   if (el.id === 'sfilter') { ui.sfilter = el.value; return render(); }
   if (el.dataset.pick) { el.closest('[data-row]').outerHTML = (el.dataset.pick === 'purchase' ? purchaseRow : recipeRow)(el.value === 'new' ? { name: '' } : el.value ? { stockId: el.value } : {}); return purchaseTotal(); }

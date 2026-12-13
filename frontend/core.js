@@ -39,7 +39,7 @@ const MOVE_NAMES = { opening: K('Opening stock'), purchase: K('Purchase'), consu
 let state = null;      // the business as shown: the last server copy plus changes that still wait on this device
 let session = null;    // who is signed in, and to which business
 const freshUi = () => ({
-  filter: 'all', search: '', quick: null, txf: null, rfrom: '', rto: '', scrollTo: null, msg: null, saved: null, busy: false,
+  filter: 'all', search: '', quick: null, txf: null, rfrom: '', rto: '', hrange: 'all', scrollTo: null, msg: null, saved: null, busy: false,
   stockTab: 'ingredients', stockForm: null, purchase: null, check: null, prodForm: null, batchOpen: null, sfilter: 'all', ssearch: '', hfilter: 'all', history: null,
   shop: { when: 'tomorrow', day: '', budget: '', targets: {}, buys: {} },
   chat: [], lastTopic: null, pending: null, clarify: null, thinking: false, chatKey: 0, draft: '', alternatives: null, voiceNote: '', voiceFor: 'chat', ai: null, auth: 'login'

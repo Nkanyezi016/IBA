@@ -90,7 +90,7 @@ Help with money comes first. Ingredient tracking is there to get the costs and t
 | Page | What the owner can do |
 |---|---|
 | **Home** | See today's sales, money received, money spent, estimated profit and money owed, the last seven days, and one or two things to do next |
-| **Money** | Tap what was sold, say how many and how it was paid, check it and save. Record money spent, and customers who pay back. Undo a mistake. Open the financial records for a period and download them as CSV |
+| **Money** | Tap what was sold, say how many and how it was paid, check it and save. Record money spent, and customers who pay back. Undo a mistake. Save the history as a PDF or for Excel (CSV), for all dates, this month or last month. **Full records** does the same for any dates |
 | **Assistant** | Type or speak a question or a sale, in English, Sesotho or a mix |
 | **Stock** | Ingredients, products, a shopping list and the stock history. A product is added by describing it. Batches, budgets and packaging costs are under **More options** |
 | **Insights** | The sales estimate for next week, what to prepare tomorrow, the busiest day and the best-earning food |
@@ -163,7 +163,7 @@ shared/     domain.js (money and stock rules), forecast.js, analysis.js, advisor
             i18n.js and sesotho.js (languages)
 backend/    server.js, db.js, auth.js, assistant.js, ai.js (Claude), speech.js, demo.js and start-demo.js (the demo
             account), admin.js, config.js, data/ (your database, not in git), test/
-frontend/   index.html, style.css, app.js and the page files, store.js (offline), voice.js, sw.js
+frontend/   index.html, style.css, app.js and the page files, store.js (offline), voice.js, pdf.js, sw.js
 e2e/        browser tests
 docs/       checks to do by hand, Sesotho review
 ```

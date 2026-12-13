@@ -15,7 +15,7 @@ const slots = s => [...new Set(s.match(/\{\w+\}/g) || [])].sort().join();
 
 test('every text on the screens has a Sesotho version', () => {
   const missing = [];
-  for (const f of ['core', 'pages', 'stock', 'voice', 'app']) {
+  for (const f of ['core', 'pages', 'stock', 'voice', 'app', 'pdf']) {
     const src = read(`frontend/${f}.js`);
     for (const m of src.matchAll(new RegExp(String.raw`\b(?:tr|T|K)\(${LIT}|\{ t: ${LIT}`, 'g'))) { const en = value(m[1] || m[2]); if (!(en in all)) missing.push(`${f}: ${en}`); }
     // T(x ? 'a' : 'b')
