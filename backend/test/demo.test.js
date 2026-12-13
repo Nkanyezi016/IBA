@@ -170,3 +170,40 @@ test('“one potato” is one potato, not a portion', () => {
   const s = L.seed(), d = require('../../shared/recipes').draft('I sell standard kotas for R25. I use a quarter loaf of bread, one potato and polony.', s);
   const r = d.rows.find(x => /potato/i.test(x.name || (L.findStock(s, x.stockId) || {}).name)); assert.deepEqual([r.qty, r.unit], [1, 'pieces']);
 });
+
+/* ---------- a deployed server ---------- */
+test('a deployed server with IBA_DEMO_ACCOUNT=1 keeps the test account and its records through a restart', { timeout: 60000 }, async t => {
+  const { spawn } = require('node:child_process'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'iba-live-')); let child;
+  const up = env => new Promise((ok, no) => {
+    let out = ''; child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, NODE_ENV: 'production', PORT: '0', IBA_DATA: dir, IBA_DEMO: '', IBA_SIGNUP: '', IBA_DEMO_EMAIL: '', IBA_DEMO_PASSWORD: '', ANTHROPIC_API_KEY: '', ...env } });
+    const read = d => { out += d; const m = /running at (\S+)/.exec(out); if (m && /Demo: (on|off)/.test(out)) ok({ base: m[1], out }); };
+    child.stdout.on('data', read); child.stderr.on('data', read); child.on('exit', () => no(new Error(out)));
+  });
+  const down = () => new Promise(ok => { child.removeAllListeners('exit'); child.on('exit', ok); child.kill(); });
+  t.after(async () => { if (child && child.exitCode === null && !child.killed) await down(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  const call = (base, url, body, cookie) => fetch(base + url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: body && JSON.stringify(body) });
+  const login = async (base, password = L.accountOf({}).password) => { const r = await call(base, '/api/auth/login', { username: 'testaccount@email.com', password }); return { status: r.status, cookie: (r.headers.get('set-cookie') || '').split(';')[0] }; };
+  // Without the setting there is no such account.
+  let s = await up({ IBA_DEMO_ACCOUNT: '' }); assert.equal((await login(s.base)).status, 401); await down();
+  s = await up({ IBA_DEMO_ACCOUNT: '1' });
+  let me = await login(s.base); assert.equal(me.status, 200);
+  const first = await (await call(s.base, '/api/state', null, me.cookie)).json(); assert.ok(first.products.length === 19 && first.tx.length > 300);
+  assert.equal((await call(s.base, '/api/auth/register', { business: 'X', username: 'someone', password: 'a-long-password' })).status, 403, 'new accounts are off next to a public password');
+  assert.equal((await call(s.base, '/api/transactions', { requestId: 'mine', type: 'expense', name: 'Mine', amount: 5, method: 'Cash', date: L.today() }, me.cookie)).status, 200);
+  await down();
+  s = await up({ IBA_DEMO_ACCOUNT: '1' });
+  assert.ok((await (await call(s.base, '/api/state', null, me.cookie)).json()).tx.some(x => x.name === 'Mine'), 'the records and the sign-in are still there');
+  assert.equal((await login(s.base)).status, 200); await down();
+  // Another password in the settings is used at the next start.
+  s = await up({ IBA_DEMO_ACCOUNT: '1', IBA_DEMO_PASSWORD: 'another-password' });
+  assert.deepEqual([(await login(s.base)).status, (await login(s.base, 'another-password')).status], [401, 200]); await down();
+});
+test('a server with a real business still starts, but gets no test account', { timeout: 30000 }, async t => {
+  const { spawnSync } = require('node:child_process'), { readConfig } = require('../config');
+  assert.deepEqual([readConfig({ NODE_ENV: 'production' }), readConfig({ NODE_ENV: 'production', IBA_DEMO_ACCOUNT: '1' }), readConfig({ IBA_DEMO_ACCOUNT: '1', IBA_SIGNUP: '1' })].map(c => [c.demoAccount, c.demo, c.signup]), [[false, false, true], [true, true, false], [true, true, true]]);
+  assert.equal(readConfig({ IBA_DEMO_ACCOUNT: '1', IBA_DEMO: '0' }).problems.length, 1);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'iba-real-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+  const store = new Store(path.join(dir, 'iba.db')); store.createBusiness({ name: 'A real shop' }); store.close();
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'server.js')], { timeout: 5000, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production', PORT: '0', IBA_DATA: dir, IBA_DEMO: '', IBA_SIGNUP: '', IBA_DEMO_ACCOUNT: '1', ANTHROPIC_API_KEY: '' } });
+  assert.match(r.stdout, /running at/); assert.match(r.stderr, /1 real business\(es\), so the demo account is not created/);
+});
