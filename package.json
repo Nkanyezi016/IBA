@@ -6,6 +6,7 @@
   "main": "backend/server.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env backend/server.js",
+    "demo": "node --env-file-if-exists=.env backend/start-demo.js",
     "test": "node --test \"backend/test/*.test.js\"",
     "test:e2e": "node --test --test-concurrency=1 \"e2e/*.test.js\"",
     "admin": "node --env-file-if-exists=.env backend/admin.js"

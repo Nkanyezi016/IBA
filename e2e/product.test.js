@@ -20,16 +20,17 @@ for (const [name, width] of [['desktop', 1200], ['mobile', 375]]) test(`adds a p
   // Stock, in a business without any ingredients: describe, correct, save
   await go('stock'); await page.click('[data-stab=products]'); await page.click('[data-padd]');
   await page.fill('#draftform [name=text]', 'magwinya R2, makes 25'); await page.click('#draftform .primary');
-  await page.waitForFunction(() => document.querySelector('#productform [name=name]').value === 'Magwinya');
+  await page.waitForFunction(() => (document.querySelector('#productform [name=name]') || {}).value === 'Magwinya');
   assert.equal(await page.inputValue('#productform [name=price]'), '2'); assert.equal(await page.inputValue('#productform [name=batchSize]'), '25');
   assert.match(await page.innerText('.formpanel'), /Estimate: check it/); assert.deepEqual(await overflow(page), []);
   if (process.env.IBA_SHOTS) await page.screenshot({ path: `${process.env.IBA_SHOTS}/${name}-product.png`, fullPage: true });
   const flour = page.locator('#productform [data-row]').first(); assert.equal(await flour.locator('[name=rname]').inputValue(), 'Flour');
-  await flour.locator('[name=rqty]').fill('1.5');
+  await flour.locator('[name=ramount]').selectOption('exact'); await flour.locator('[name=rnum]').fill('1.5'); await flour.locator('[name=runit]').selectOption('kg');
   await page.locator('#productform [data-row]').last().locator('[data-rmrow]').click(); // oil: not in this recipe
   await page.click('#productform .primary >> text=Save');
-  await page.waitForSelector('#purchaseform'); // the new ingredients wait for what was bought
-  assert.equal(await page.locator('#purchaseform [data-row]').count(), 4);
+  await page.waitForSelector('.product'); // the message names the new ingredients, and what is still needed is said kindly
+  assert.match(await page.innerText('main'), /Magwinya is saved\. You can sell it now\. New ingredients: Flour/);
+  assert.match(await page.innerText('.product .todo'), /Add a few details to see what you keep/);
   const state = await remote();
   assert.deepEqual([state.products[0].name, state.products[0].batchSize, state.products[0].batchIngredients[0].qty, state.stock.length, state.tx.length], ['Magwinya', 25, 1.5, 4, 0]);
 
@@ -58,7 +59,7 @@ for (const [name, width] of [['desktop', 1200], ['mobile', 375]]) test(`adds a p
   await go('stock'); await page.click('[data-stab=products]'); await page.click('[data-padd]');
   await page.context().setOffline(true);
   await page.fill('#draftform [name=text]', 'Egg kota R28'); await page.click('#draftform .primary');
-  await page.waitForFunction(() => document.querySelector('#productform [name=name]').value === 'Egg kota');
+  await page.waitForFunction(() => (document.querySelector('#productform [name=name]') || {}).value === 'Egg kota');
   assert.match(await page.innerText('.formpanel'), /starts from your Cheese kota/);
   await page.context().setOffline(false);
   assert.deepEqual(seen.problems.filter(p => !/ERR_INTERNET_DISCONNECTED|offline/i.test(p)), []);

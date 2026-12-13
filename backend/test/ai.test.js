@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const L = require('../lib');
+const shop = require('./fixtures/shop');
 const analysis = require('../analysis');
 const AI = require('../ai');
 
@@ -26,7 +27,7 @@ const throwsStatus = async (p, status) => {
 };
 
 function sampleState() {
-  return L.seed();
+  return shop.seed();
 }
 
 test('context: every figure matches the records calculation', () => {
@@ -41,7 +42,7 @@ test('context: every figure matches the records calculation', () => {
 });
 
 test('context: unknown food costs stay null and are counted, never R0', () => {
-  const st = L.seed();
+  const st = shop.seed();
   const egg = st.stock.find(x => x.name === 'Eggs');
   egg.avgCost = null; // price now unknown
   const kota = st.products.find(p => p.name === 'Standard kota');
@@ -56,7 +57,7 @@ test('context: unknown food costs stay null and are counted, never R0', () => {
 });
 
 test('history: past sales keep their cost when prices change', () => {
-  const st = L.seed();
+  const st = shop.seed();
   const before = analysis.buildContext(st, L.today()).products.find(p => p.name === 'Standard kota').foodCost;
   st.stock.find(x => x.name === 'Eggs').avgCost = 999;
   const after = analysis.buildContext(st, L.today()).products.find(p => p.name === 'Standard kota').foodCost;

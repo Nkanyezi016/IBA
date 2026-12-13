@@ -4,13 +4,14 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const L = require('../lib');
+const shop = require('./fixtures/shop');
 const AI = require('../ai');
 const assistant = require('../assistant');
 const A = require('../../shared/assistant');
 const N = require('../../shared/nlu');
 
 const env = { ANTHROPIC_API_KEY: 'test-claude', IBA_AI_MODEL: 'claude-sonnet-5-5' };
-const now = L.today(), s = L.seed(), frozen = JSON.stringify(s);
+const now = L.today(), s = shop.seed(), frozen = JSON.stringify(s);
 const answer = (text, extra = {}) => ({ ok: true, status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: typeof text === 'string' ? text : JSON.stringify(text) }], ...extra }) });
 const fake = (...replies) => { const calls = []; return { env, retryWaitMs: 1, calls, fetch: async (url, o) => { calls.push({ url: String(url), body: o.body ? JSON.parse(o.body) : null }); const r = replies.length > 1 ? replies.shift() : replies[0]; return typeof r === 'function' ? r(o) : r; } }; };
 const local = (message, partial, lang = 'auto') => A.localReply({ message, lang, fallback: 'en', partial }, s, now);

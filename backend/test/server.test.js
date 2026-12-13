@@ -57,7 +57,7 @@ test('insufficient stock returns 409 with the shortages listed', async () => {
 
 test('a purchase through the API adds stock with a single entry', async () => {
   const state = await get('/api/state');
-  const egg = state.stock.find(x => x.name === 'Eggs');
+  const egg = state.stock.find(x => x.name === 'Egg');
   const beforeQty = egg.onHand;
   const res = await post('/api/purchases', { requestId: 'buy-1', method: 'Card', lines: [{ stockId: egg.id, qty: 10, total: 35 }] });
   assert.equal(res.status, 200);

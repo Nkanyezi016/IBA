@@ -210,10 +210,23 @@ const askEach = item => ask('each', ['Is {amount} for each one, or for all {qty}
 ]);
 const askSaleAmount = item => ask('amount', ['How much was the {name}? For example R30.', { name: item.name }], { item });
 
+// A shop that names its kotas after the fillings ("Achaar + Lengola + Polony") has no product called "kota". Its customers
+// still say "a R50 kota" or "two russian kotas", so the fillings and the price are used to find them. A kota is what takes a quarter loaf.
+const KOTA = /\b(di)?(kota|sphahlo|skhambane)s?\b/;
+function findProduct(state, clause, amount, qty) {
+  const all = activeProducts(state), found = matchByName(all, nounIn(clause));
+  if (found.match || !KOTA.test(norm(clause)) || all.some(p => KOTA.test(norm(p.name)))) return found;
+  const kotas = all.filter(p => p.batchIngredients.some(r => r.qty === D.LOAF_PER_KOTA && r.unit === 'loaves')), words = stems(nounIn(clause)).filter(w => w !== 'kota');
+  const hits = p => { const s = stems(p.name); return words.filter(w => s.includes(w)).length; }, best = Math.max(0, ...kotas.map(hits));
+  let list = kotas.filter(p => hits(p) === best && (best > 0 || !words.length));
+  const priced = amount == null ? [] : list.filter(p => p.price === amount || D.r2(p.price * (qty || 1)) === amount);
+  if (priced.length) list = priced;
+  return list.length === 1 ? { match: list[0], options: [] } : { match: null, options: list.sort((a, b) => a.price - b.price) };
+}
 // Turns "sold 5 kotas at R25" into a sale, or a question when a detail is missing or could mean two things.
 function saleItem(clause, state, ctx) {
   const credit = ctx.type === 'credit', amount = amountsIn(clause)[0] ?? null, n = countIn(clause).qty;
-  const { match: product, options } = matchByName(activeProducts(state), nounIn(clause));
+  const { match: product, options } = findProduct(state, clause, amount, n);
   const item = { kind: credit ? 'credit' : 'sale', productId: product ? product.id : null, name: product ? product.name : titled(nounIn(clause)) || 'Sale', qty: n, unitPrice: null, amount: null, method: credit ? 'Credit' : ctx.method || 'Cash', customer: credit ? ctx.customer : '', date: ctx.date, assumed: credit || ctx.method ? [] : ['method'] };
   if (!product && options.length) item.choices = options.slice(0, 14).map(p => ({ id: p.id, name: p.name, price: p.price }));
   if (n != null && !(Number.isInteger(n) && n > 0)) return ask('qty', ['How many {name}? Use a whole number.', { name: item.name }], { item: { ...item, qty: null, unitPrice: amount } });
@@ -234,7 +247,7 @@ function saleItem(clause, state, ctx) {
   const q = item.qty || 1, price = product ? product.price : null;
   if (each || q === 1) { item.unitPrice = amount; item.amount = D.r2(amount * q); return item; }
   // "5 kotas for R25": R25 each or R25 in total? Decide only when the words or the owner's own price settle it.
-  if ((price != null && D.r2(price * q) === amount) || /\b(total|altogether|kaofela|all)\b/.test(clause)) { item.amount = amount; item.unitPrice = D.r2(amount / q); return item; }
+  if ((price != null && D.r2(price * q) === amount) || (!product && options.length && options.every(p => D.r2(p.price * q) === amount)) || /\b(total|altogether|kaofela|all)\b/.test(clause)) { item.amount = amount; item.unitPrice = D.r2(amount / q); return item; }
   return askEach({ ...item, given: amount });
 }
 // Money spent: an ingredient on the owner's list becomes a purchase (a stock cost), anything else an operating expense.
@@ -262,7 +275,9 @@ function spendItem(clause, state, ctx) {
 const PLEASE = '^(?:(?:please|iba|can you|could you|help me(?: to)?|i want to|i would like to|ke batla ho|nthuse ho) )*';
 const NEW_PRODUCT = new RegExp(PLEASE + '(?:(?:add|create|put|set up|kenya|eketsa|theha)\\b.*\\b(?:products?|menu|recipe|sehlahiswa|menyu)\\b|new (?:product|recipe|menu item)\\b|how (?:do|can) i add (?:an? |my )?(?:new )?(?:product|recipe)\\b)');
 const ADD_FOOD = new RegExp(PLEASE + '(?:add|create|kenya|eketsa|theha) (?!\\d).*(?:\\br ?\\d|\\bwith\\b|\\busing\\b)|' + PLEASE + '(?:add|create|kenya|eketsa) (?!it\\b|this\\b|that\\b|them\\b|more\\b|up\\b|one\\b|another\\b)[^\\d?]{3,40}$');
-const isNewProduct = q => NEW_PRODUCT.test(q) || (ADD_FOOD.test(q) && !/\b(sales?|sold|expenses?|spent|paid|credit|sekoloto|purchases?|bought|stock|ingredients?|customer|owes?|repayment)\b/.test(q) && !q.split(/ (?:with|using) /)[0].split(/[^a-z]+/).some(w => EXPENSES[w]));
+// "I sell standard kota for R25. I use a quarter loaf…": what the owner sells in general, not a sale that just happened
+const I_SELL = /^(?:(?:(?:i|we) (?:also )?(?:sell|make|cook|bake)|[kr]e (?:rekisa|etsa|pheha)) (?!.*\b(?:today|yesterday|kajeno|maobane|on credit)\b)[^?]*)$/, RECIPE_SAID = /\br ?\d[^?]*\b(?:with|using|use|ingredients?|sebedisa|e nang le)\b|\b(?:use|using|sebedisa|with)\b[^?]*\br ?\d/;
+const isNewProduct = q => NEW_PRODUCT.test(q) || (I_SELL.test(q) && (RECIPE_SAID.test(q) || /^(?:i|we) (?:also )?sell [^?]*\br ?\d/.test(q))) || (ADD_FOOD.test(q) && !/\b(sales?|sold|expenses?|spent|paid|credit|sekoloto|purchases?|bought|stock|ingredients?|customer|owes?|repayment)\b/.test(q) && !q.split(/ (?:with|using) /)[0].split(/[^a-z]+/).some(w => EXPENSES[w]));
 // Returns {kind: 'proposal', items} | {kind: 'clarify', ...} | {kind: 'question', topic, ...} | {kind: 'cancelled'} | {kind: 'unknown'}
 function understand(text, state, opts = {}) {
   const today = opts.today || D.today();
@@ -479,9 +494,10 @@ const TOPICS = [
   ['owed', /\b(owe|owes|owed|debts?|credit|nkolota|nkolotang|kolota|kolotang|ba kolotang|sekoloto|dikoloto|likoloto|outstanding)\b/],
   ['price', /\b(prices?|charge|adjust|raise|too cheap|theko)\b/],
   ['margin', /\b(margin|improve|more profit|increase (my )?profit|eketsa phaello|ntlafatsa)\b/],
+  ['bestSeller', /\bsell(s|ing)? (the )?(most|best)\b|\bbest ?sell\w*|\bpopular\b|\bmost sold\b|\brek(is)?wang (haholo|ka ho fetisisa|ho feta)\b/],
   ['bestProduct', /\b(most profitable|best sell\w*|best food|best product|popular|which (food|product)|me the most|sehlahiswa sefe)\b/],
   ['reserve', /\b(reserve|set aside|save|boloka)\b/],
-  ['expenses', /\b(expenses?|spending|spend|spent|money going|ditshenyehelo|litsenyehelo|sebedisitse|going up|running out of money)\b/],
+  ['expenses', /\b(expenses?|spending|spend|spent|money going|ditshenyehelo|litsenyehelo|sebedisitse|sebedisa|going up|running out of money)\b/],
   ['profit', /\b(profit|loss|losing|phaello|tahlehelo|lahlehelwa)\b/],
   ['sales', /\b(sales|earn|earned|income|revenue|turnover|thekiso|dithekiso)\b|\bhow much\b.*\b(sell|sold|make|made|money)\b|\b(did|have) (i|we) (sell|sold)\b|\b(rekisitse|entse)\b.*\b(bokae|e kae)\b|\bbokae\b.*\b(rekisitse|entse)\b/],
   ['grow', /\b(advice|advise|tips?|ideas?|suggest\w*|recommend\w*|keletso|eletsa)\b|\bwhat (should|can|must) i do( now| next| today)?[ ?.!]*$|\bke etse eng[ ?.!]*$/]

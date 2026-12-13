@@ -9,7 +9,7 @@
 
 const R = D.fmtR;
 const PERIOD = { today: 'today', yesterday: 'yesterday', week: 'this week', lastWeek: 'last week', month: 'this month', lastMonth: 'last month', day: 'that day', all: 'all your records' };
-const MISSING_COST = n => ['{n} sale(s) have no known food cost, so full profit is not known. Add those ingredient prices in Stock.', { n }];
+const MISSING_COST = n => ['For {n} sale(s), IBA does not know yet what the food cost you, so your full profit is not known. Fill in the missing amounts and prices in Stock.', { n }];
 const NOT_BANK = ['This is money movement from your records, not your bank or cash balance.', {}];
 
 // sections: see (what the records show), why, act (what to do), missing
@@ -60,19 +60,30 @@ const TOPICS = {
       act: [['Start with {name}, who owes the most. Their last credit was on {date}.', { name: list[0].customer, date: last(list[0].customer) }]]
     });
   },
+  // What customers buy most. That is not always what earns the most, so the two questions have their own answer.
+  bestSeller(state) {
+    const all = A.productSummary(state).filter(p => p.productId && p.units > 0).sort((a, b) => b.units - a.units || b.sales - a.sales);
+    if (!all.length) return nothingYet('bestSeller');
+    return answer('bestSeller', {
+      see: [['{name} sells the most: {units} sold for {sales}.', { name: all[0].name, units: all[0].units, sales: R(all[0].sales) }]],
+      list: all.slice(1, 4).map(p => ['{name}: {units} sold for {sales}.', { name: p.name, units: p.units, sales: R(p.sales) }]),
+      why: [['This counts all the sales you recorded.', {}]],
+      act: [['Make sure you never run out of what {name} needs on your busy days.', { name: all[0].name }]]
+    });
+  },
   bestProduct(state) {
     const all = A.productSummary(state).filter(p => p.productId);
     if (!all.length) return nothingYet('bestProduct');
     const known = all.filter(p => p.estimatedGrossProfit != null).sort((a, b) => b.estimatedGrossProfit - a.estimatedGrossProfit);
     const unknown = all.filter(p => p.estimatedGrossProfit == null);
-    const missing = unknown.length ? [['These products have no known food cost: {list}. Add their ingredient prices to compare them fairly.', { list: unknown.slice(0, 5).map(p => p.name).join(', ') }]] : [];
-    if (!known.length) return answer('bestProduct', { see: [['{name} sells the most: {units} sold for {sales}.', { name: all[0].name, units: all[0].units, sales: R(all[0].sales) }]], missing });
+    const missing = unknown.length ? [['For {n} product(s) the food cost is not known yet, for example {name}. Fill in how much you use and what you pay to compare them fairly.', { n: unknown.length, name: unknown[0].name }]] : [];
+    if (!known.length) return answer('bestProduct', { see: [['I cannot say yet which product makes the most profit, because the food cost of your products is not known.', {}], ['{name} sells the most: {units} sold for {sales}.', { name: all[0].name, units: all[0].units, sales: R(all[0].sales) }]], missing });
     const top = known[0], perItem = [...known].sort((a, b) => b.marginPercent - a.marginPercent)[0];
     return answer('bestProduct', {
-      see: [['{name} earned the most: {profit} gross profit from {units} sold.', { name: top.name, profit: R(top.estimatedGrossProfit), units: top.units }],
+      see: [[unknown.length ? 'Of the products with a known food cost, {name} earned the most: about {profit} after food cost, from {units} sold.' : '{name} earned the most: {profit} gross profit from {units} sold.', { name: top.name, profit: R(top.estimatedGrossProfit), units: top.units }],
         ...(perItem !== top ? [['{name} keeps the biggest share of its price: {margin}%.', { name: perItem.name, margin: perItem.marginPercent }]] : [])],
       why: [['Gross profit is what is left after food cost, before expenses such as transport and gas.', {}]],
-      act: [['Make sure you never run out of {name} on your busy days.', { name: top.name }]], missing
+      act: [unknown.length ? ['Start with {name}: it brings in the most money, so its real profit matters most.', { name: [...unknown].sort((a, b) => b.sales - a.sales)[0].name }] : ['Make sure you never run out of {name} on your busy days.', { name: top.name }]], missing
     });
   },
   ingredientCost(state) {
@@ -83,7 +94,8 @@ const TOPICS = {
       const items = prod.prep === 'batch' ? Math.max(1, prod.batchSize) : 1;
       for (const r of prod.batchIngredients) {
         const s = D.findStock(state, r.stockId);
-        if (s && s.avgCost != null && s.tracking !== 'approx') use.set(s.name, (use.get(s.name) || 0) + D.convert(r.qty, r.unit || s.unit, s.unit, s.name) / items * p.units * s.avgCost);
+        const amount = s && D.amountIn(r, s);
+        if (amount != null && s.avgCost != null && s.tracking !== 'approx') use.set(s.name, (use.get(s.name) || 0) + amount / items * p.units * s.avgCost);
       }
     }
     const top = [...use].sort((a, b) => b[1] - a[1]).slice(0, 3), up = A.priceChanges(state).filter(c => c.changePercent > 0);
@@ -91,7 +103,7 @@ const TOPICS = {
     if (!top.length) return answer('ingredientCost', { see: [['I cannot work this out yet: it needs ingredient prices, recipes and sales.', {}]], missing: noPrice.length ? [['No price is recorded for: {list}.', { list: noPrice.slice(0, 6).map(s => s.name).join(', ') }]] : [] });
     return answer('ingredientCost', {
       see: [['For what you sold, your biggest ingredient costs are {list} (estimated from your recipes and current prices).', { list: top.map(([n, v]) => `${n} ${R(v)}`).join(', ') }],
-        ...up.slice(0, 2).map(c => ['{name} went up from {from} to {to} per {unit} ({percent}%).', { name: c.name, from: R(c.from), to: R(c.to), unit: c.unit, percent: c.changePercent }])],
+        ...up.slice(0, 2).map(c => ['{name} went up from {from} to {to} per {unit} ({percent}%).', { name: c.name, from: R(c.from), to: R(c.to), unit: { t: D.unitWord(c.unit, 1) }, percent: c.changePercent }])],
       why: [['A small saving on an ingredient you use every day adds up the fastest.', {}]],
       act: [['Compare supplier prices for {name} before your next purchase.', { name: up.length ? up[0].name : top[0][0] }]],
       missing: noPrice.length ? [['No price is recorded for: {list}.', { list: noPrice.slice(0, 6).map(s => s.name).join(', ') }]] : []
@@ -110,11 +122,13 @@ const TOPICS = {
     // All ingredient shopping counts as one item, so a trip for "3 ingredients" is compared with the trip before it.
     const merge = list => { const m = new Map(); for (const x of list) { const k = x.type === 'purchase' ? '' : x.name.toLowerCase(); m.set(k, { key: k, name: k ? x.name : { t: 'ingredient purchases' }, amount: D.r2(((m.get(k) || {}).amount || 0) + x.amount) }); } return m; };
     const old = merge(b), rises = [...merge(a).values()].map(x => ({ ...x, rise: D.r2(x.amount - ((old.get(x.key) || {}).amount || 0)) })).filter(x => x.rise > 0).sort((x, y) => y.rise - x.rise);
-    const up = A.priceChanges(state).filter(c => c.changePercent > 0);
+    const up = A.priceChanges(state).filter(c => c.changePercent > 0), most = [...merge(a).values()].sort((x, y) => y.amount - x.amount)[0];
+    const food = new Map(); for (const p of state.purchases) if (p.date >= D.addDays(now, -27)) for (const l of p.lines) if (l.total > 0) food.set(l.name, D.r2((food.get(l.name) || 0) + l.total));
+    const dear = [...food].sort((x, y) => y[1] - x[1]).slice(0, 3);
     return answer('expenses', {
-      see: [['In the last 7 days you spent {now}. In the 7 days before that you spent {before}.', { now: R(ta), before: R(tb) }],
-        ta > tb && rises.length ? ['The biggest increase is {name}: {rise} more.', { name: rises[0].name, rise: R(rises[0].rise) }] : ['Your spending did not go up.', {}],
-        ...up.slice(0, 1).map(c => ['{name} went up from {from} to {to} per {unit} ({percent}%).', { name: c.name, from: R(c.from), to: R(c.to), unit: c.unit, percent: c.changePercent }])],
+      see: [['In the last 7 days you spent {now}. In the 7 days before that you spent {before}.', { now: R(ta), before: R(tb) }], ...(most ? [['Most of it went to {name}: {amount}.', { name: most.name, amount: R(most.amount) }]] : []),
+        ta > tb && rises.length ? ['The biggest increase is {name}: {rise} more.', { name: rises[0].name, rise: R(rises[0].rise) }] : ['Your spending did not go up.', {}], ...(dear.length ? [['The ingredients that cost you the most in the last 4 weeks: {list}.', { list: dear.map(([n, v]) => `${n} ${R(v)}`).join(', ') }]] : []),
+        ...up.slice(0, 1).map(c => ['{name} went up from {from} to {to} per {unit} ({percent}%).', { name: c.name, from: R(c.from), to: R(c.to), unit: { t: D.unitWord(c.unit, 1) }, percent: c.changePercent }])],
       why: [['Stocking up is not a loss: those ingredients become food you can still sell. Transport, gas and similar expenses are gone once paid.', {}]],
       act: ta > tb && rises.length ? [rises[0].key ? ['Check whether {name} can be shared, planned or done less often.', { name: rises[0].name }] : ['Check whether you bought more ingredients than you need this week, or paid a higher price.', {}]] : []
     });
@@ -174,13 +188,13 @@ const TOPICS = {
   },
   buy(state, q, now) {
     const fc = F.forecast(state, now), day = D.addDays(now, 1), shop = D.shopping(state, day, '', {}, F.demandFor(fc, day));
-    const buy = shop.lines.filter(l => l.buy > 0), check = shop.lines.filter(l => l.note);
+    const buy = shop.lines.filter(l => l.buy > 0), check = [...shop.lines.filter(l => l.note).map(l => l.name), ...shop.lookAt];
     const planned = shop.products.some(p => p.demand > 0);
-    const item = l => `${l.name} ${l.buyQty} ${l.buyUnit}${l.cost != null ? ` (${R(l.cost)})` : ''}`;
+    const item = l => `${l.name} ${l.buyQty} ${D.unitWord(l.buyUnit, l.buyQty)}${l.cost != null ? ` (${R(l.cost)})` : ''}`;
     return answer('buy', {
       see: [buy.length ? ['For tomorrow you need: {list}.', { list: buy.slice(0, 8).map(item).join(', ') }] : planned ? ['Your measured stock covers the sales I expect tomorrow.', {}] : ['Nothing is below the minimum you set.', {}], ...(buy.length ? [[shop.incomplete ? 'The known cost is {total}. Some prices are missing, so it may be more.' : 'The total cost is about {total}.', { total: R(shop.subtotal) }]] : [])],
       why: [planned ? ['This uses your recipes, your stock and the sales expected from your records.', {}] : ['There are not enough sales yet to plan for tomorrow, so this only looks at your minimum levels.', {}]],
-      act: check.length ? [['Check these by hand, because their quantity is an estimate: {list}.', { list: check.map(l => l.name).join(', ') }]] : buy.length ? [['Open the shopping list in Stock to change quantities or set a budget.', {}]] : []
+      act: check.length ? [['Look at your shelf for these, because I do not know exactly how much you have or use: {list}.', { list: check.join(', ') }]] : buy.length ? [['Open the shopping list in Stock to change quantities or set a budget.', {}]] : []
     });
   },
   stockBudget(state, q, now) {
@@ -221,7 +235,7 @@ const TOPICS = {
     const low = price.see.length && price.act.length;
     return answer('margin', {
       see: [r.costKnown && r.sales > 0 ? ['In the last 4 weeks your gross margin was {margin}%: {gross} from {sales} in sales.', { margin: Math.round(r.grossProfit / r.sales * 100), gross: R(r.grossProfit), sales: R(r.sales) }] : ['Your sales in the last 4 weeks are {sales}, but some food costs are not known.', { sales: R(r.sales) }], ...(low ? price.see.slice(0, 2) : []),
-        ...up.slice(0, 1).map(c => ['{name} went up from {from} to {to} per {unit} ({percent}%).', { name: c.name, from: R(c.from), to: R(c.to), unit: c.unit, percent: c.changePercent }])],
+        ...up.slice(0, 1).map(c => ['{name} went up from {from} to {to} per {unit} ({percent}%).', { name: c.name, from: R(c.from), to: R(c.to), unit: { t: D.unitWord(c.unit, 1) }, percent: c.changePercent }])],
       why: [['Margin grows in three ways: a better price, a cheaper recipe, or less waste.', {}]],
       act: [low ? price.act[0] : ['Your products reach your target margin, so look at costs: compare suppliers and avoid leftovers.', {}], ...(top ? [['Your biggest expense is {name} ({amount} in 4 weeks). See if it can be lower.', { name: top.name, amount: R(top.amount) }]] : [])],
       missing: r.costKnown ? [] : [MISSING_COST(r.unknownCostCount)]
@@ -337,7 +351,7 @@ const TOPICS = {
     if (!q.ingredient && p) return answer('stockLevel', { see: [['You have {n} of {name} ready to sell.', { n: D.num(p.finished), name: p.name }]] });
     const all = A.stockAttention(state), pick = q.ingredient ? all.filter(s => s.name === q.ingredient.name) : all;
     if (!pick.length) return answer('stockLevel', { see: [['There are no ingredients in your stock list yet.', {}]], act: [['Add them in Stock, with what you paid.', {}]] });
-    const item = s => ['{name}: {amount} ({status})', { name: s.name, amount: s.onHand != null ? `${s.onHand} ${s.unit}` : { t: LEVEL[s.level] || 'Not sure' }, status: { t: s.status } }];
+    const item = s => ['{name}: {amount} ({status})', { name: s.name, amount: s.onHand != null ? `${s.onHand} ${D.unitWord(s.unit, s.onHand)}` : { t: LEVEL[s.level] || 'Not sure' }, status: { t: s.status } }];
     const low = pick.filter(s => ['running low', 'out of stock'].includes(s.status)), list = [...low, ...pick.filter(s => !low.includes(s))];
     return answer('stockLevel', { see: [q.ingredient ? ['This is what your records show:', {}] : ['You have {n} ingredient(s) in your stock list.', { n: all.length }]], list: list.slice(0, 10).map(item), act: list.length > 10 ? [['Open Stock to see the rest.', {}]] : [] });
   },

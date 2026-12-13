@@ -8,6 +8,7 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { execFileSync } = require('node:child_process');
 const L = require('../lib');
+const shop = require('./fixtures/shop');
 const { Store } = require('../db');
 const { Auth } = require('../auth');
 const { importFile } = require('../admin');
@@ -22,7 +23,7 @@ const open = (t, file, opts) => { const s = new Store(file, opts); opened.push(s
 const spend = (s, id, key, amount = 10) => s.change(id, key, `spend ${amount}`, d => L.applyChange(d, 'POST', '/api/transactions', { requestId: key, type: 'expense', name: 'Gas', amount, method: 'Cash', date: L.today() }));
 
 test('everything comes back from the file exactly as it was saved', t => {
-  const file = path.join(folder(t), 'iba.db'), a = open(t, file), seed = L.seed(), b = a.createBusiness({ name: 'Shop', state: seed });
+  const file = path.join(folder(t), 'iba.db'), a = open(t, file), seed = shop.seed(), b = a.createBusiness({ name: 'Shop', state: seed });
   a.close();
   const again = open(t, file).state(b.id), { requests, ...want } = L.normalize(seed);
   for (const k of ['tx', 'stock', 'products', 'purchases', 'productions', 'checks', 'movements', 'days', 'settings']) assert.deepEqual(JSON.parse(JSON.stringify(again[k])), JSON.parse(JSON.stringify(want[k])), k);
@@ -74,7 +75,7 @@ test('daily backups are made once a day and only 14 are kept', t => {
 test('old demo visitors are cleaned up, owners never are', async t => {
   const s = open(t, path.join(folder(t), 'iba.db')), auth = new Auth(s);
   const { business } = await auth.register({ username: 'lerato', password: 'a-long-password', business: 'Shop' });
-  const demo = s.createBusiness({ name: 'Demo', demo: true, state: L.seed() }); auth.open(null, demo.id, true);
+  const demo = s.createBusiness({ name: 'Demo', demo: true, state: shop.seed() }); auth.open(null, demo.id, true);
   s.cleanup(); assert.ok(s.business(demo.id));
   s.cleanup(Date.now() + 400 * 86400000);
   assert.equal(s.business(demo.id), undefined); assert.ok(s.business(business.id));
@@ -82,7 +83,7 @@ test('old demo visitors are cleaned up, owners never are', async t => {
 test('moving an old data file in keeps every record, and refuses damaged or second imports', async t => {
   const dir = folder(t), db = path.join(dir, 'iba.db'), s = open(t, db), auth = new Auth(s), old = path.join(dir, 'old.json');
   for (const u of ['lerato', 'thabo']) await auth.register({ username: u, password: 'a-long-password', business: u });
-  const own = L.seed(); own.tx.forEach(x => { x.name = 'My ' + x.name; }); fs.writeFileSync(old, JSON.stringify(own)); const bytes = fs.readFileSync(old);
+  const own = shop.seed(); own.tx.forEach(x => { x.name = 'My ' + x.name; }); fs.writeFileSync(old, JSON.stringify(own)); const bytes = fs.readFileSync(old);
   assert.throws(() => importFile(s, old, 'nobody'), /no user/);
   const r = importFile(s, old, 'lerato', { real: true });
   assert.equal(r.entries, own.tx.length); assert.equal(r.demo, false); assert.equal(r.sales, L.records(own).sales);
@@ -91,7 +92,7 @@ test('moving an old data file in keeps every record, and refuses damaged or seco
   fs.writeFileSync(old, '{"tx": [broken'); assert.throws(() => importFile(s, old, 'thabo'), /could not be read/);
   own.tx[0].amount = 'lots'; fs.writeFileSync(old, JSON.stringify(own)); assert.throws(() => importFile(s, old, 'thabo'), L.HttpError);
   // the same through the command line
-  fs.writeFileSync(old, JSON.stringify(L.seed())); s.close();
+  fs.writeFileSync(old, JSON.stringify(shop.seed())); s.close();
   const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'admin.js'), 'import', old, '--user', 'thabo'], { env: { ...process.env, IBA_DATA: dir }, encoding: 'utf8' });
   assert.match(out, /Totals match the old file/); assert.match(out, /marked as demo data/);
 });

@@ -26,7 +26,7 @@ let decoy; // checked when the user name does not exist, so both cases take the 
 
 function cleanUsername(v) {
   const name = String(v ?? '').trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(name)) throw new HttpError(422, 'Choose a user name of 3 to 30 letters or numbers, without spaces.');
+  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(name) && !(name.length <= 60 && /^[a-z0-9][a-z0-9._+-]*@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name))) throw new HttpError(422, 'Choose a user name of 3 to 30 letters or numbers, without spaces, or use your email address.');
   return name;
 }
 function cleanPassword(v, username) {
@@ -49,6 +49,13 @@ class Auth {
     try { return { userId: id, business: this.store.createBusiness({ name: title, ownerId: id }) }; }
     catch (err) { this.store.sql('DELETE FROM users WHERE id = ?').run(id); throw err; }
   }
+  // For accounts that the server creates itself (the demo account).
+  async addUser(username, password) {
+    const id = crypto.randomUUID();
+    this.store.sql('INSERT INTO users (id, username, password, created_at) VALUES (?, ?, ?, ?)').run(id, cleanUsername(username), await hashPassword(password), Date.now());
+    return id;
+  }
+  async setHash(id, password) { this.store.sql('UPDATE users SET password = ? WHERE id = ?').run(await hashPassword(password), id); }
   async login({ username, password }) {
     const user = this.store.sql('SELECT id, password FROM users WHERE username = ?').get(String(username ?? '').trim().toLowerCase());
     decoy = decoy || await hashPassword(crypto.randomBytes(12).toString('hex'));

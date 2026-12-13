@@ -47,13 +47,23 @@ CREATE TABLE idempotency_keys (business_id TEXT NOT NULL REFERENCES businesses(i
 -- Credit sales, old debts and repayments per customer, read straight from the entries so it can never disagree with them.
 CREATE VIEW credit_ledger AS SELECT t.business_id, c.name AS customer, t.date, t.type, CASE WHEN t.type = 'repayment' THEN -t.amount_cents ELSE t.amount_cents END AS change_cents, t.id AS transaction_id
   FROM transactions t JOIN customers c ON c.business_id = t.business_id AND c.id = t.customer_id WHERE t.type IN ('credit','debt','repayment');
+`, `
+-- A recipe can hold an amount that is not known yet (qty empty) or only estimated. An ingredient can be not counted yet.
+CREATE TABLE recipe_items_new (business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, product_id TEXT NOT NULL, pos INTEGER NOT NULL, ingredient_id TEXT NOT NULL, qty REAL CHECK (qty IS NULL OR qty > 0), unit TEXT, est INTEGER,
+  PRIMARY KEY (business_id, product_id, pos), ${ref('product_id', 'products')}, ${ref('ingredient_id', 'ingredients')});
+INSERT INTO recipe_items_new (business_id, product_id, pos, ingredient_id, qty, unit) SELECT business_id, product_id, pos, ingredient_id, qty, unit FROM recipe_items;
+DROP TABLE recipe_items;
+ALTER TABLE recipe_items_new RENAME TO recipe_items;
+ALTER TABLE ingredients ADD COLUMN counted INTEGER;
+ALTER TABLE products ADD COLUMN note TEXT;
+ALTER TABLE businesses ADD COLUMN type TEXT;
 `];
 
 /* ---------- fields <-> columns. Kinds: t text, n number, m money in cents, u unit price in e4, b yes/no, j JSON. "?" = leave out when empty ---------- */
 const MAP = {
-  stock: { table: 'ingredients', cols: [['name', 't'], ['category', 't'], ['tracking', 't'], ['unit', 't'], ['onHand', 'n', 'on_hand'], ['level', 't'], ['packSize', 'n?', 'pack_size'], ['packLabel', 't?', 'pack_label'], ['minQty', 'n', 'min_qty'], ['avgCost', 'u', 'avg_cost_e4'], ['lastPrice', 'u', 'last_price_e4'], ['estPrice', 'u', 'est_price_e4'], ['legacyCost', 'b', 'legacy_cost'], ['archived', 'b']] },
-  products: { table: 'products', cols: [['name', 't'], ['price', 'm', 'price_cents'], ['prep', 't'], ['batchSize', 'n', 'batch_size'], ['packagingCost', 'm', 'packaging_cents'], ['extraCost', 'm', 'extra_cents'], ['finished', 'n'], ['finishedCost', 'u', 'finished_cost_e4'], ['archived', 'b']],
-    child: { field: 'batchIngredients', table: 'recipe_items', parent: 'product_id', cols: [['stockId', 't', 'ingredient_id'], ['qty', 'n'], ['unit', 't']] } },
+  stock: { table: 'ingredients', cols: [['name', 't'], ['category', 't'], ['tracking', 't'], ['unit', 't'], ['onHand', 'n', 'on_hand'], ['level', 't'], ['packSize', 'n?', 'pack_size'], ['packLabel', 't?', 'pack_label'], ['minQty', 'n', 'min_qty'], ['avgCost', 'u', 'avg_cost_e4'], ['lastPrice', 'u', 'last_price_e4'], ['estPrice', 'u', 'est_price_e4'], ['legacyCost', 'b', 'legacy_cost'], ['archived', 'b'], ['counted', 'b?']] },
+  products: { table: 'products', cols: [['name', 't'], ['price', 'm', 'price_cents'], ['prep', 't'], ['batchSize', 'n', 'batch_size'], ['packagingCost', 'm', 'packaging_cents'], ['extraCost', 'm', 'extra_cents'], ['finished', 'n'], ['finishedCost', 'u', 'finished_cost_e4'], ['archived', 'b'], ['note', 't?']],
+    child: { field: 'batchIngredients', table: 'recipe_items', parent: 'product_id', cols: [['stockId', 't', 'ingredient_id'], ['qty', 'n'], ['unit', 't'], ['est', 'b?']] } },
   purchases: { table: 'purchases', cols: [['date', 't'], ['method', 't'], ['supplier', 't'], ['notes', 't'], ['total', 'm', 'total_cents'], ['knownTotal', 'm', 'known_total_cents'], ['txId', 't?', 'tx_id']],
     child: { field: 'lines', table: 'purchase_lines', parent: 'purchase_id', cols: [['stockId', 't', 'ingredient_id'], ['name', 't'], ['qty', 'n'], ['packs', 'n'], ['unit', 't'], ['total', 'm', 'total_cents'], ['unitPrice', 'u', 'unit_price_e4'], ['before', 'j?', 'before_json']] } },
   tx: { table: 'transactions', cols: [['type', 't'], ['name', 't'], ['amount', 'm', 'amount_cents'], ['method', 't'], ['date', 't'], ['customer', 'c', 'customer_id'], ['cost', 'm', 'cost_cents'], ['qty', 'n?'], ['productId', 't?', 'product_id'], ['purchaseId', 't?', 'purchase_id'], ['incomplete', 'b?']] },
@@ -132,18 +142,18 @@ class Store {
   }
 
   /* ---------- businesses ---------- */
-  createBusiness({ name, ownerId = null, demo = false, state = D.emptyState() }) {
+  createBusiness({ name, type = null, ownerId = null, demo = false, state = D.emptyState() }) {
     const id = crypto.randomUUID();
     D.normalize(state);
     this.transaction(() => {
-      this.sql('INSERT INTO businesses (id, owner_id, name, is_demo, created_at) VALUES (?, ?, ?, ?, ?)').run(id, ownerId, name, demo ? 1 : 0, Date.now());
+      this.sql('INSERT INTO businesses (id, owner_id, name, is_demo, created_at, type) VALUES (?, ?, ?, ?, ?, ?)').run(id, ownerId, name, demo ? 1 : 0, Date.now(), type);
       this.write(id, null, state);
     });
     return this.business(id);
   }
   business(id) {
-    const b = this.sql('SELECT id, owner_id, name, is_demo, rev FROM businesses WHERE id = ?').get(id);
-    return b && { id: b.id, ownerId: b.owner_id, name: b.name, demo: !!b.is_demo, rev: b.rev };
+    const b = this.sql('SELECT id, owner_id, name, is_demo, rev, type FROM businesses WHERE id = ?').get(id);
+    return b && { id: b.id, ownerId: b.owner_id, name: b.name, demo: !!b.is_demo, rev: b.rev, type: b.type };
   }
   businessOf(userId) { const b = this.sql('SELECT id FROM businesses WHERE owner_id = ? ORDER BY created_at LIMIT 1').get(userId); return b && this.business(b.id); }
   state(id) { return this.entry(id).state; }

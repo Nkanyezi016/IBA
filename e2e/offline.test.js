@@ -16,8 +16,7 @@ const register = async (page, user) => {
 };
 const login = async (page, user) => { await page.click('[data-auth=login]'); await page.fill('[name=username]', user); await page.fill('[name=password]', 'a-long-password'); await page.click('#authform .primary'); await page.waitForSelector('#nav a'); };
 const expense = async (page, name, amount) => {
-  await page.click('#nav a[href="#money"]'); await page.click('[data-add]');
-  await page.selectOption('#txform [name=type]', 'expense'); await page.fill('#txform [name=name]', name); await page.fill('#txform [name=amount]', String(amount));
+  await page.click('#nav a[href="#money"]'); await page.click('.bigbtn[data-spend]'); await page.fill('#txform [name=name]', name); await page.fill('#txform [name=amount]', String(amount));
   await page.click('#txform .primary'); await page.waitForSelector('#txform', { state: 'detached' });
 };
 const remote = page => page.evaluate(() => fetch('/api/state').then(r => r.json()));
@@ -109,7 +108,7 @@ test('purchase, stock check, batch, shopping list and undo work on a phone scree
   await register(page, 'stock-screens');
   const stock = name => page.evaluate(n => state.stock.find(s => s.name === n).onHand, name);
   await page.click('#nav a[href="#stock"]');
-  await page.click('[data-sadd]'); await page.fill('#ingredientform [name=name]', 'Flour'); await page.fill('#ingredientform [name=unit]', 'kg'); await page.click('#ingredientform .primary');
+  await page.click('[data-sadd]'); await page.fill('#ingredientform [name=name]', 'Flour'); await page.selectOption('#ingredientform [name=unit]', 'kg'); await page.click('#ingredientform .primary');
   await page.waitForSelector('.ingcard:has-text("Flour")');
   await page.click('.ingcard [data-purchase-open]');
   await page.fill('#purchaseform [name=qty]', '2500'); await page.selectOption('#purchaseform [name=unit]', 'g'); await page.fill('#purchaseform [name=total]', '50');
@@ -119,13 +118,14 @@ test('purchase, stock check, batch, shopping list and undo work on a phone scree
   assert.deepEqual(await overflow(page), []);
   await page.click('.ingcard [data-check-open]'); await page.fill('#checkform [name^=obs]', '2'); await page.click('#checkform .primary');
   await page.waitForSelector('.ingcard:has-text("2 kg")');
-  await page.click('.subtabs [data-stab=products]'); await page.click('[data-padd]');
-  await page.fill('#productform [name=name]', 'Scones'); await page.fill('#productform [name=price]', '5'); await page.selectOption('#productform [name=prep]', 'batch'); await page.fill('#productform [name=batchSize]', '12'); await page.fill('#productform [name=rqty]', '1');
+  await page.click('.subtabs [data-stab=products]'); await page.click('[data-padd]'); await page.click('[data-manual]');
+  await page.fill('#productform [name=name]', 'Scones'); await page.fill('#productform [name=price]', '5'); await page.selectOption('#productform [name=rid]', { label: 'Flour' }); await page.selectOption('#productform [name=ramount]', 'exact'); await page.fill('#productform [name=rnum]', '1'); await page.selectOption('#productform [name=runit]', 'kg');
+  await page.click('#productform .more summary'); await page.selectOption('#productform [name=prep]', 'batch'); await page.fill('#productform [name=batchSize]', '12');
   await page.click('#productform .actions >> text=Save');
   await page.waitForSelector('[data-batch-open]'); await page.click('[data-batch-open]'); await page.click('.batchform .primary');
   await page.waitForSelector('.panel:has-text("12 ready to sell")');
   assert.equal(await stock('Flour'), 1);
-  await page.click('.subtabs [data-stab=shopping]'); await page.click('#shopform summary'); await page.fill('#shopform [data-target]', '60'); await page.fill('#shopform [name=budget]', '30'); await page.click('#shopform .primary');
+  await page.click('.subtabs [data-stab=shopping]'); await page.click('details:has(> #shopform) > summary'); await page.fill('#shopform [data-target]', '60'); await page.fill('#shopform [name=budget]', '30'); await page.click('#shopform .primary');
   await page.waitForSelector('[data-buy]'); // 60 - 12 finished = 4 batches = 4 kg, 1 kg is there, so buy 3 at R20
   assert.equal(await page.inputValue('[data-buy]'), '3');
   assert.match(await page.locator('#shopsum').innerText(), /R60\.00[\s\S]*Over your budget by R30\.00/);

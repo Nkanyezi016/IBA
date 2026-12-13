@@ -5,16 +5,18 @@
 // Newest day first; on the same day, the entry that was added last comes first.
 const newestFirst = list => list.map((x, i) => [x, i]).sort((a, b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(e => e[0]);
 const waitingIds = () => new Set(Store.waiting.map(o => o.opId));
-// With dayHeading, the entries are divided by date under a heading for each day, and the date column is left out.
-function txTable(rows, dayHeading) {
+// Entries as a simple list. With dayHeading they are divided by date, under a heading for each day.
+function txList(rows, dayHeading) {
+  if (!rows.length) return `<p>${tr('Nothing recorded yet. Your sales and spending will show here.')}</p>`;
   const waits = waitingIds();
   let day = null;
-  return table([tr('Entry'), tr('Type'), tr('Payment'), ...(dayHeading ? [] : [tr('Date')]), tr('Amount'), tr('Actions')], rows.map(x => {
-    const heading = dayHeading && x.date !== day ? `<tr class="day"><th colspan="5" scope="colgroup">${dayHeading(x.date)}</th></tr>` : '';
+  return `<div class="txlist">${rows.map(x => {
+    const heading = dayHeading && x.date !== day ? `<div class="day">${dayHeading(x.date)}</div>` : '', name = esc(entryName(x));
     day = x.date;
     const here = waits.has(x.id) || waits.has(String(x.id).split('.')[0]); // not on the server yet, so it cannot be changed yet
-    return `${heading}<tr><td><b>${esc(x.qty ? x.qty + ' × ' : '')}${esc(entryName(x))}</b>${x.customer ? `<br><small>${esc(x.customer)}</small>` : ''}${x.incomplete ? `<br><small class="danger">${tr('Some amounts are missing')}</small>` : ''}</td><td><span class="tag ${x.type === 'credit' ? 'pink' : ''}">${tr(TYPE_NAMES[x.type])}</span></td><td>${tr(METHOD_NAMES[x.method])}</td>${dayHeading ? '' : `<td>${esc(x.date)}</td>`}<td>${money(x.amount)}</td><td>${here ? `<span class="tag">${tr('Waiting to sync')}</span>` : `<button class="link" data-edit="${esc(x.id)}" aria-label="${tr('Edit')} ${esc(entryName(x))}">${tr('Edit')}</button> <button class="link" data-del="${esc(x.id)}" aria-label="${tr('Delete')} ${esc(entryName(x))}">${tr('Delete')}</button>`}</td></tr>`;
-  }), tr('No transactions yet.'), tr('Transactions'));
+    const about = [T(TYPE_NAMES[x.type]), ['credit', 'debt'].includes(x.type) ? '' : T(METHOD_NAMES[x.method]), x.customer, dayHeading ? '' : shortDate(x.date)].filter(Boolean).join(' · ');
+    return `${heading}<div class="tx"><div><b>${esc(x.qty ? x.qty + ' × ' : '')}${name}</b><small>${esc(about)}</small>${x.incomplete ? `<small class="danger">${tr('Some amounts are missing')}</small>` : ''}</div><div class="txend"><b>${['expense', 'purchase'].includes(x.type) ? '−' : ''}${money(x.amount)}</b><span>${here ? `<span class="tag">${tr('Waiting to sync')}</span>` : `<button class="link" data-edit="${esc(x.id)}" aria-label="${tr('Edit')} ${name}">${tr('Edit')}</button> <button class="link" data-del="${esc(x.id)}" aria-label="${tr('Delete')} ${name}">${tr('Delete')}</button>`}</span></div></div>`;
+  }).join('')}</div>`;
 }
 // Names that IBA filled in itself can be translated; names the owner typed are shown as they are.
 const AUTO_NAMES = new Set([K('Sale'), K('Credit sale'), K('Repayment'), K('Expense'), K('Money owed from before'), K('Ingredients')]);
@@ -23,11 +25,11 @@ const lowStock = () => state.stock.filter(s => !s.archived && ['low', 'out'].inc
 
 function recommendations() {
   const list = [], now = today(), busy = A.busiestDay(state, now), owed = D.balances(state.tx), low = lowStock(), unpriced = D.totals(state.tx).unknownCostCount;
-  if (low.length) list.push({ h: T('Restock low items'), p: T('Running low: {list}.', { list: low.slice(0, 5).map(x => x.name).join(', ') + (low.length > 5 ? '…' : '') }), go: 'stock', tab: 'shopping' });
-  if (owed.length) list.push({ h: T('Collect outstanding payments'), p: T('Customers owe you {total}. {name} owes the most.', { total: money(D.sumMoney(owed.map(x => x.balance))), name: owed[0].customer }), go: 'money' });
+  if (low.length) list.push({ h: T('Buy more of these'), p: T('Running low: {list}.', { list: low.slice(0, 5).map(x => x.name).join(', ') + (low.length > 5 ? '…' : '') }), go: 'stock', tab: 'shopping' });
+  if (owed.length) list.push({ h: T('Ask for your money'), p: T('Customers owe you {total}. {name} owes the most.', { total: money(D.sumMoney(owed.map(x => x.balance))), name: owed[0].customer }), go: 'money' });
   if (busy) list.push(D.weekdayOf(addDays(now, 1)) === busy.index ? { h: T('Prepare for tomorrow'), p: T('{day} is usually your busiest day. Check your stock and shopping list.', { day: { t: busy.day } }), go: 'stock', tab: 'shopping' } : { h: T('Know your busy days'), p: T('{day} is usually your busiest day.', { day: { t: busy.day } }), go: 'insights' });
-  if (unpriced) list.push({ h: T('Add ingredient prices'), p: T('{n} sale(s) have no food cost, so profit is not complete.', { n: unpriced }), go: 'stock', tab: 'products' });
-  return list.length ? list.slice(0, 4) : [{ h: T('You are on track'), p: T('Nothing needs attention right now.') }];
+  if (unpriced) list.push({ h: T('See your real profit'), p: T('Fill in how much you use and what you pay, and IBA can show your profit.'), go: 'stock', tab: 'products' });
+  return list.length ? list.slice(0, 2) : [{ h: T('You are on track'), p: T('Keep recording your sales, and IBA can show you more useful advice.') }];
 }
 const actionCards = list => list.map(a => `<article class="panel"><h3>${esc(a.h)}</h3><p>${esc(a.p)}</p>${a.go ? `<button class="link" data-go="${a.go}" ${a.tab ? `data-stab="${a.tab}"` : ''}>${tr('Open {page}', { page: { t: PAGE_NAMES[a.go] } })} →</button>` : ''}</article>`).join('');
 
@@ -42,7 +44,7 @@ function signInView() {
       ${about.signupAvailable === false ? '' : `<button class="subtab ${create ? 'on' : ''}" data-auth="register" aria-pressed="${create}">${tr('Create account')}</button>`}</div>
     <form id="authform" data-keep="${f}" class="section">
       ${create ? `<label>${tr('Name of your business')}<input name="business" required maxlength="60" autocomplete="organization" placeholder="${tr('e.g. {example}', { example: 'Lerato’s Kota Corner' })}"></label>` : ''}
-      <label>${tr('User name')}<input name="username" required minlength="3" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label>${tr('User name or email')}<input name="username" required minlength="3" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
       <label>${tr('Password')}<input name="password" type="password" required minlength="8" maxlength="200" autocomplete="${create ? 'new-password' : 'current-password'}"></label>
       ${create ? `<p class="muted">${tr('Use at least 8 characters. Write the password down somewhere safe: only the person who runs the server can reset it.')}</p>` : ''}
       <div class="actions"><button class="primary">${create ? tr('Create account') : tr('Sign in')}</button></div>
@@ -51,38 +53,47 @@ function signInView() {
 }
 
 /* ---------- Home ---------- */
+// The food cost of a sale is not always known. Then the profit is shown as "under" what is left without it, never as an exact amount.
+function profitMetric(t, label) {
+  if (t.costKnown) return metric(label, money(t.estimatedProfit), tr('After food and other costs'));
+  return metric(label, tr('Under {amount}', { amount: money(r2(t.knownGrossProfit + t.unknownCostSales - t.expenses)) }), tr('Not complete: some food costs are not known yet'));
+}
+function savedBox() {
+  const s = ui.saved;
+  return s ? `<div class="panel ok saved" role="status"><b>✓ ${esc(s.text)}</b>${s.undo ? ` <button class="link" data-undosave="${esc(s.undo)}">${tr('Undo')}</button>` : ''}</div>` : '';
+}
 function homeView() {
-  const now = today(), list = state.tx.filter(x => x.date === now), t = D.totals(list), owed = D.sumMoney(D.balances(state.tx).map(b => b.balance));
+  const now = today(), list = state.tx.filter(x => x.date === now), t = D.totals(list), owed = D.sumMoney(D.balances(state.tx).map(b => b.balance)), sold = list.filter(x => D.SALES.includes(x.type)).length;
   const h = D.hourNow(), greet = h < 12 ? T('Good morning') : h < 17 ? T('Good afternoon') : T('Good evening');
-  const start = D.weekStart(now), week = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const pay = [...t.moneyIn.map(m => ({ m: m.method, v: m.amount })), { m: 'Credit', v: t.creditSales }], max = Math.max(1, ...pay.map(p => p.v));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(now, i - 6)).map(d => { const x = D.totals(state.tx.filter(e => e.date === d)); return { label: d === now ? T('Today') : T(WD[D.weekdayOf(d)]), a: x.sales, b: x.moneyPaidOut, tip: `${longDate(d)}: ${T('sales {sales}, spent {spent}', { sales: money(x.sales), spent: money(x.moneyPaidOut) })}` }; });
   const empty = !state.tx.length && !state.products.length;
-  return hero(esc(longDate(now)), `${esc(greet)}!`, tr("Here's how your business is doing today."), `<div class="actions"><button class="secondary" data-go="assistant">${tr('Talk to IBA')} →</button></div>`) +
+  return hero(esc(longDate(now)), `${esc(greet)}!`, tr('This is how your business is doing today.'), '', 'home-hero') +
+  `<div class="quickrow"><button class="primary" data-sell="1">${BIG.sale}${tr('Record a sale')}</button><button class="secondary" data-spend="1">${BIG.spend}${tr('Record money spent')}</button><button class="secondary" data-go="assistant">${MIC_SVG}${tr('Ask IBA')}</button></div>
+  <div class="grid five section today">
+    ${metric(tr("Today's sales"), money(t.sales), sold ? tr('{n} sale(s) today', { n: sold }) : tr('No sales recorded yet'))}
+    ${metric(tr('Money received today'), money(t.moneyReceived), tr('Cash, card and EFT'))}
+    ${metric(tr('Money spent today'), money(t.moneyPaidOut), tr('Ingredients and other costs'))}
+    ${profitMetric(t, tr('Profit today (estimate)'))}
+    ${metric(tr('Money customers owe you'), money(owed), owed ? `<button class="link" data-go="money" data-scrollto="credit">${tr('See who')} →</button>` : tr('Nobody owes you'), true)}
+  </div>` +
   (empty ? `<section class="panel section"><h3>${tr('Start in three steps')}</h3>
-    ${row(`1. ${tr('Add the ingredients you buy and what you pay for them.')}`, `<button class="link" data-go="stock" data-stab="ingredients">${tr('Ingredients')} →</button>`)}
-    ${row(`2. ${tr('Add what you sell, with its price and recipe.')}`, `<button class="link" data-go="stock" data-stab="products">${tr('Products')} →</button>`)}
-    ${row(`3. ${tr('Record each sale with one tap, or just tell the assistant.')}`, `<button class="link" data-go="money">${tr('Money')} →</button>`)}
-    <p class="muted">${tr('You can also record sales and expenses right away, without any products.')}</p></section>` : '') +
-  `<div class="grid five section">
-    ${metric(tr("Today's sales"), money(t.sales), t.sales ? tr('Including credit sales') : tr('No sales recorded yet'))}
-    ${metric(tr('Estimated profit'), money(t.estimatedProfit), t.costKnown ? tr('After food costs and expenses') : tr('Some food costs not known'))}
-    ${metric(tr('Money received'), money(t.moneyReceived), tr('Cash, card and EFT today'))}
-    ${metric(tr("Today's expenses"), money(t.expenses), tr('Recorded today'))}
-    ${metric(tr('Outstanding debt'), money(owed), tr('Owed by customers'), true)}
-  </div>
-  <div class="grid two section">
-    <div class="panel"><h3>${tr('Sales this week')}</h3>${bars(week.map((d, i) => { const v = D.totals(state.tx.filter(x => x.date === d)).sales; return { label: T(WD[i]), value: v, tip: `${longDate(d)}: ${money(v)}` }; }), tr('Sales this week'))}</div>
-    <div class="panel"><h3>${tr("Today's payments")}</h3>${pay.map(p => hBar(T(METHOD_NAMES[p.m]), p.v, max)).join('')}<p class="muted">${tr('Credit means sales on account, not money received yet.')}</p></div>
-  </div>
-  <section class="section"><div class="sectionhead"><h2>${tr('Recommended actions')}</h2></div><div class="grid two">${actionCards(recommendations())}</div></section>
-  <section class="section"><div class="sectionhead"><h2>${tr('Recent transactions')}</h2><button class="link" data-go="money">${tr('View all')} →</button></div><div class="panel">${txTable(newestFirst(state.tx).slice(0, 5))}</div></section>`;
+    ${row(`1. ${tr('Tell IBA what you sell.')}`, `<button class="link" data-padd="1">${tr('Add a product')} →</button>`)}
+    ${row(`2. ${tr('Record a sale when a customer buys.')}`, `<button class="link" data-sell="1">${tr('Record a sale')} →</button>`)}
+    ${row(`3. ${tr('Write down what you spend.')}`, `<button class="link" data-spend="1">${tr('Record money spent')} →</button>`)}
+    <p class="muted">${tr('You can do these in any order, and add details later.')}</p></section>` : `
+  <section class="panel section"><h3>${tr('The last 7 days')}</h3>${pairs(week, [tr('Money from sales'), tr('Money spent')], tr('Money from sales and money spent, per day'))}</section>
+  <section class="section"><div class="sectionhead"><h2>${tr('What you can do next')}</h2></div><div class="grid two">${actionCards(recommendations())}</div></section>
+  <section class="section"><div class="sectionhead"><h2>${tr('Latest records')}</h2><button class="link" data-go="money" data-scrollto="history">${tr('View all')} →</button></div><div class="panel">${txList(newestFirst(state.tx).slice(0, 5))}</div></section>`);
 }
 
 /* ---------- Money ---------- */
 const filtered = () => newestFirst(state.tx.filter(x => (ui.filter === 'all' || x.type === ui.filter) && `${entryName(x)} ${x.customer || ''} ${x.method}`.toLowerCase().includes(ui.search.toLowerCase())));
 const customerNames = () => `<datalist id="customers">${[...new Set(state.tx.map(t => t.customer).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>`;
 const methodOptions = (list, chosen) => list.map(m => option(m, T(METHOD_NAMES[m]), chosen)).join('');
-const MORE_ROWS = 20;
+// Big buttons for how it was paid. The last choice on this phone is remembered, except credit.
+const lastMethod = () => { const m = readLocal('iba.method'); return D.PAY_METHODS.includes(m) ? m : 'Cash'; };
+const payPicker = (list, chosen) => { const on = list.includes(chosen) ? chosen : lastMethod(); return `<fieldset class="pay" data-show-method><legend>${tr('How was it paid?')}</legend>${list.map(m => `<label><input type="radio" name="method" value="${m}" ${m === on ? 'checked' : ''} ${list.includes('Credit') ? 'data-needs-customer' : ''}><span>${m === 'Credit' ? tr('Credit (pays later)') : tr(METHOD_NAMES[m])}</span></label>`).join('')}</fieldset>`; };
+const MORE_ROWS = 10;
 // The history, divided by date. The last day that fits is always shown in full.
 function historyRows(rows) {
   const show = ui.allRows || rows.length <= MORE_ROWS ? rows : rows.filter(x => x.date >= rows[MORE_ROWS - 1].date), now = today();
@@ -90,66 +101,107 @@ function historyRows(rows) {
     const list = rows.filter(x => x.date === d), t = D.totals(list), sum = types => D.sumMoney(list.filter(x => types.includes(x.type)).map(x => x.amount)), spent = sum(['expense', 'purchase']), repaid = sum(['repayment']);
     const name = d === now ? `${T('Today')} · ` : d === addDays(now, -1) ? `${T('Yesterday')} · ` : '', year = d.slice(0, 4) === now.slice(0, 4) ? '' : ' ' + d.slice(0, 4);
     const sums = [t.sales > 0 && T('Sales {amount}', { amount: money(t.sales) }), spent > 0 && T('Spent {amount}', { amount: money(spent) }), repaid > 0 && T('Repaid {amount}', { amount: money(repaid) })].filter(Boolean).join(' · ');
-    return `<span><b>${esc(name + longDate(d) + year)}</b><small>${esc(sums)}</small></span>`;
+    return `<b>${esc(name + longDate(d) + year)}</b><small>${esc(sums)}</small>`;
   };
-  return txTable(show, heading) + (show.length < rows.length ? `<div class="actions"><button class="secondary" data-allrows="1">${tr('Show all {n} entries', { n: rows.length })}</button></div>` : '');
+  return txList(show, heading) + (show.length < rows.length ? `<div class="actions"><button class="secondary" data-allrows="1">${tr('Show all {n} entries', { n: rows.length })}</button></div>` : '');
 }
 
+/* ---------- recording a sale: choose, how many, how paid, check, save ---------- */
+// What sells most comes first, so it is under the thumb.
+const bySales = () => once('picks', () => { const n = {}; for (const t of state.tx) if (t.productId && D.SALES.includes(t.type)) n[t.productId] = (n[t.productId] || 0) + num(t.qty); return state.products.filter(p => !p.archived).map((p, i) => [p, n[p.id] || 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(e => e[0]); });
+const SHOW_PICKS = 6;
+function picks() {
+  const q = (ui.quick.find || '').toLowerCase(), all = bySales().filter(p => p.name.toLowerCase().includes(q)), list = ui.quick.all || q ? all : all.slice(0, SHOW_PICKS);
+  return list.map(p => `<button type="button" class="pick" data-quick="${esc(p.id)}"><span>${esc(p.name)}</span><b>${money(p.price)}</b></button>`).join('') + (list.length < all.length ? `<button type="button" class="pick all" data-allpicks="1">${tr('Show all {n} products', { n: all.length })}</button>` : '') || `<p>${tr('Nothing with that name.')}</p>`;
+}
 function quickForm() {
-  const p = state.products.find(x => x.id === ui.quick.id && !x.archived);
-  if (!p) { ui.quick = null; return ''; }
-  const c = D.costing(state, p);
-  return `<form id="quickform" data-keep="${ui.quick.key}" class="formgrid quick">
-    <label>${tr('Quantity')}<input name="qty" type="number" inputmode="numeric" min="1" step="1" value="1" required></label>
-    <label>${tr('Total amount (R, blank = price × quantity)')}<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="${p.price}"></label>
-    <label>${tr('Payment')}<select name="method" data-needs-customer>${methodOptions(D.METHODS)}</select></label>
-    <label data-show-customer hidden>${tr('Customer name')}<input name="customer" maxlength="60" list="customers" placeholder="${tr('e.g. {example}', { example: 'Thabo' })}"></label>
-    <label>${tr('Date')}<input name="date" type="date" required max="${today()}" value="${today()}"></label>
-    <p class="wide muted">${p.prep === 'batch' ? tr('{n} ready to sell.', { n: num(p.finished) }) + ' ' : ''}${c.total == null ? tr('The food cost of this product is not known yet, so profit will be incomplete. Add ingredient prices in Stock.') : tr('Food cost about {cost} per item.', { cost: money(c.total) })}</p>
-    <div class="actions wide"><button class="primary">${tr('Save {name}', { name: p.name })}</button><button type="button" class="secondary" data-qcancel="1">${tr('Cancel')}</button></div>
-    <p class="wide danger" data-err="quick" role="alert"></p>${customerNames()}</form>`;
+  const q = ui.quick, p = q.id && state.products.find(x => x.id === q.id && !x.archived), many = bySales().length;
+  if (!p) return `<section class="formpanel"><div class="sectionhead"><div><h2>${tr('What did you sell?')}</h2>${many ? `<p>${tr('Tap what the customer bought.')}</p>` : ''}</div>${closeButton('qcancel')}</div>
+    ${many ? `${many > SHOW_PICKS ? `<input id="salefind" type="search" value="${esc(q.find || '')}" aria-label="${tr('Search products')}" placeholder="${tr('Search products')}">` : ''}<div class="picks" id="picks">${picks()}</div>` : `<p>${tr('You have not added any products yet. You can still record the sale.')}</p><div class="actions"><button class="secondary" data-padd="1">+ ${tr('Add product')}</button></div>`}
+    <div class="actions" style="margin-top:14px"><button class="link" data-othersale="1">${tr('Something that is not on my list')}</button></div></section>`;
+  return `<section class="formpanel"><div class="sectionhead"><div><h2>${esc(p.name)}</h2><p>${tr('{amount} each', { amount: money(p.price) })} <button class="link" data-sell="1">${tr('Choose something else')}</button></p></div>${closeButton('qcancel')}</div>
+  <form id="quickform" data-keep="${q.key}" data-price="${p.price}">
+    <div class="step1"><div class="sellrow"><label>${tr('How many?')}<span class="stepper"><button type="button" class="secondary" data-step="-1" aria-label="${tr('One less')}">−</button><input name="qty" type="number" inputmode="numeric" min="1" step="1" value="1" required><button type="button" class="secondary" data-step="1" aria-label="${tr('One more')}">+</button></span></label>
+      <p class="total">${tr('Total')}<b data-total>${money(p.price)}</b></p></div>
+    ${payPicker(D.METHODS)}
+    <label data-show-customer hidden>${tr('Who will pay later?')}<input name="customer" maxlength="60" list="customers" placeholder="${tr('e.g. {example}', { example: 'Thabo' })}"></label>
+    ${more(`<div class="formgrid"><label>${tr('Different total (R)')}<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="${tr('Leave empty for the normal price')}"></label><label>${tr('Date')}<input name="date" type="date" required max="${today()}" value="${today()}"></label></div>`)}
+    <div class="actions bigrow"><button class="primary">${tr('Next')} →</button></div></div>
+    <div class="step2" hidden><p>${tr('Is this right?')}</p><p class="check" data-check></p><p class="note" data-shortnote hidden></p>
+      <div class="actions bigrow"><button class="primary" type="submit">${tr('Yes, save the sale')}</button><button type="button" class="secondary" data-stepback="1">${tr('Change it')}</button></div></div>
+    <p class="danger" data-err="quick" role="alert"></p>${customerNames()}</form></section>`;
+}
+function saleTotal(form) {
+  const own = form.elements.amount.value, qty = Math.max(0, Math.floor(num(form.elements.qty.value)));
+  const total = own === '' ? r2(num(form.dataset.price) * qty) : num(own);
+  form.querySelector('[data-total]').textContent = money(total);
+  return total;
 }
 function creditRows() {
   const rows = D.balances(state.tx);
-  return rows.length ? rows.map(b => row(esc(b.customer), `${money(b.balance)} <button class="link" data-repay="${esc(b.customer)}">${tr('Record repayment')}</button>`)).join('') : `<p>${tr('No outstanding customer balances.')}</p>`;
+  return rows.length ? `<p><b class="accent bigmoney">${money(D.sumMoney(rows.map(b => b.balance)))}</b></p>${rows.map(b => row(esc(b.customer), `${money(b.balance)} <button class="secondary small" data-repay="${esc(b.customer)}">${tr('Paid me')}</button>`)).join('')}` : `<p>${tr('Nobody owes you money right now.')}</p>`;
 }
 function profitPanel(t) {
-  return `<div class="panel"><h3>${tr('Profit calculation')}</h3>
-    ${row(tr('Sales'), money(t.sales))}${row(tr('Food cost of sales'), t.costKnown ? money(-t.costOfSales) : tr('Not known'))}${row(tr('Gross profit'), money(t.grossProfit))}
-    ${row(tr('Operating expenses'), money(-t.expenses))}${row(tr('Estimated profit'), `<span class="accent">${money(t.estimatedProfit)}</span>`)}
-    ${t.costKnown ? '' : `<p class="muted">${tr('{n} sale(s) worth {amount} have no known food cost, so profit is not shown. On the other sales, gross profit is {known}.', { n: t.unknownCostCount, amount: money(t.unknownCostSales), known: money(t.knownGrossProfit) })}</p>`}
-    <h3>${tr('Money movement')}</h3>
-    ${row(tr('Money received'), money(t.moneyReceived))}${row(tr('Expenses paid'), money(-t.expenses))}${row(tr('Ingredients bought'), money(-t.purchases))}${row(tr('Net money movement'), money(t.netCashMovement))}
-    <p class="muted">${tr('This is recorded money in minus money out. It is not your bank balance.')}${t.purchasesIncomplete ? ' ' + tr('Some purchases have amounts missing.') : ''}</p></div>`;
+  return `<h3>${tr('How the profit is worked out')}</h3>
+    ${row(tr('Money from sales'), money(t.sales))}${row(tr('What the food cost you'), t.costKnown ? money(-t.costOfSales) : tr('Not known'))}${row(tr('Other money spent'), money(-t.expenses))}${row(tr('Estimated profit'), `<span class="accent">${money(t.estimatedProfit)}</span>`)}
+    ${t.costKnown ? '' : `<p class="muted">${tr('For {n} sale(s) worth {amount}, IBA does not know yet what the food cost you. Fill in the recipes and prices in Stock to see your profit.', { n: t.unknownCostCount, amount: money(t.unknownCostSales) })}</p>`}
+    <h3>${tr('Money in and out')}</h3>
+    ${t.moneyIn.map(m => row(`${tr('Received')} · ${tr(METHOD_NAMES[m.method])}`, money(m.amount))).join('')}${row(tr('Spent on ingredients'), money(-t.purchases))}${row(tr('Other money spent'), money(-t.expenses))}${row(tr('What is left of it'), money(t.netCashMovement))}
+    <p class="muted">${tr('This is recorded money in minus money out. It is not your bank balance.')}${t.purchasesIncomplete ? ' ' + tr('Some purchases have amounts missing.') : ''}</p>`;
+}
+// The short forms for money spent, a customer who pays back, and a sale of something that is not on the list. Everything else uses the full form.
+const USUAL = [K('Transport'), K('Gas'), K('Electricity'), K('Packaging'), K('Airtime')];
+const SIMPLE = { expense: [K('What did you spend money on?'), K('Record money going out.')], repayment: [K('Who paid you back?'), K('This is money for something sold earlier on credit.')], sale: [K('What did you sell?'), K('For something that is not on your list.')] };
+function simpleForm(f) {
+  const x = f.data || {}, type = f.fixed, owed = D.balances(state.tx), chip = (name, value, label) => `<button type="button" class="pill" data-fill="${name}" data-value="${esc(value)}">${esc(label)}</button>`;
+  const often = {}; for (const t of state.tx) if (t.type === 'expense') often[t.name] = (often[t.name] || 0) + 1;
+  const names = [...new Set([...Object.keys(often).filter(n => !AUTO_NAMES.has(n)).sort((a, b) => often[b] - often[a]).slice(0, 4), ...USUAL.map(n => T(n))])].slice(0, 6);
+  const who = `<label data-show-customer ${type === 'repayment' ? '' : 'hidden'}>${type === 'sale' ? tr('Who will pay later?') : tr('Customer name')}<input name="customer" maxlength="60" list="customers" value="${esc(x.customer || '')}" ${type === 'repayment' ? 'required' : ''}></label>`;
+  return `<section class="formpanel"><div class="sectionhead"><div><h2>${tr(SIMPLE[type][0])}</h2><p>${tr(SIMPLE[type][1])}</p></div>${closeButton('close')}</div>
+  ${type === 'expense' ? `<p class="note">${tr('Did you buy food or ingredients?')} <button class="link" data-purchase-open="1">${tr('Record that here')} →</button></p>` : ''}
+  <form id="txform" data-keep="${f.key}"><input type="hidden" name="type" value="${type}">
+    ${type === 'expense' ? `<div class="actions">${names.map(n => chip('name', n, n)).join('')}</div>` : type === 'repayment' && owed.length ? `<div class="actions">${owed.slice(0, 8).map(b => chip('customer', b.customer, `${b.customer} · ${money(b.balance)}`)).join('')}</div>` : ''}
+    <div class="formgrid">${type === 'repayment' ? who : `<label>${tr('Description')}<input name="name" required maxlength="100" value="${esc(x.name || '')}"></label>`}
+      <label>${tr('Amount (R)')}<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${esc(x.amount ?? '')}"></label>
+      ${type === 'expense' ? `<label>${tr('Date')}<input name="date" type="date" required max="${today()}" value="${today()}"></label>` : ''}</div>
+    ${type === 'expense' ? more(payPicker(D.PAY_METHODS, x.method)) : `${payPicker(type === 'sale' ? D.METHODS : D.PAY_METHODS, x.method)}${type === 'sale' ? who : ''}${more(`<label>${tr('Date')}<input name="date" type="date" required max="${today()}" value="${today()}"></label>`)}`}
+    <div class="actions bigrow"><button class="primary">${tr('Save')}</button><button type="button" class="secondary" data-close="1">${tr('Cancel')}</button></div>
+    <p class="danger" data-err="tx" role="alert"></p>${customerNames()}</form></section>`;
 }
 function txForm() {
-  const f = ui.txf, edit = f.edit && state.tx.find(x => x.id === f.edit), x = edit || f.data || {}, type = x.type || 'sale';
+  const f = ui.txf;
+  if (f.fixed) return simpleForm(f);
+  const edit = f.edit && state.tx.find(x => x.id === f.edit), x = edit || f.data || {}, type = x.type || 'sale';
   if (f.edit && !edit) { ui.txf = null; return ''; }
   const linked = edit && edit.productId, bought = edit && edit.purchaseId;
   const types = D.ENTRY_TYPES.filter(k => (k !== 'purchase' || type === 'purchase'));
-  const fields = bought ? '' : `${linked ? `<label>${tr('Quantity')}<input name="qty" type="number" inputmode="numeric" min="1" step="1" required value="${esc(x.qty)}"></label>`
-    : `<label>${tr('Entry type')}<select name="type" data-needs-customer>${types.map(k => option(k, T(TYPE_NAMES[k]), type)).join('')}</select></label>
+  const fields = bought ? '' : `${linked ? `<label>${tr('How many?')}<input name="qty" type="number" inputmode="numeric" min="1" step="1" required value="${esc(x.qty)}"></label>`
+    : `<label>${tr('What happened?')}<select name="type" data-needs-customer>${types.map(k => option(k, T(TYPE_NAMES[k]), type)).join('')}</select></label>
     <label>${tr('Description')}<input name="name" maxlength="100" value="${esc(AUTO_NAMES.has(x.name) ? '' : x.name || '')}" placeholder="${tr('e.g. {example}', { example: 'Transport, Gas' })}"></label>`}
     <label>${linked ? tr('Total amount (R)') : tr('Amount (R)')}<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${esc(x.amount ?? '')}"></label>`;
-  return `<section class="formpanel"><div class="sectionhead"><div><h2>${edit ? tr('Edit entry') : tr('New entry')}</h2><p>${bought ? tr('This entry belongs to an ingredient purchase. You can change its date and payment here. To change amounts, delete the purchase in Stock → History and record it again.') : linked ? tr('When you change the quantity, your stock is corrected with it.') : tr('Use this for expenses, repayments, custom sales or corrections.')}</p></div><button class="link" data-close="1" aria-label="${tr('Close')}">✕</button></div>
+  return `<section class="formpanel"><div class="sectionhead"><div><h2>${edit ? tr('Change this record') : tr('Something else')}</h2><p>${bought ? tr('This entry belongs to an ingredient purchase. You can change its date and payment here. To change amounts, delete the purchase in Stock → Stock history and record it again.') : linked ? tr('When you change the quantity, your stock is corrected with it.') : tr('For money a customer owed you from before, or a record that does not fit the other buttons.')}</p></div>${closeButton('close')}</div>
   <form id="txform" data-keep="${f.key}"><div class="formgrid">${fields}
-    <label data-show-method ${!linked && ['credit', 'debt'].includes(type) ? 'hidden' : ''}>${tr('Payment method')}<select name="method" ${linked ? 'data-needs-customer' : ''}>${methodOptions(linked ? D.METHODS : D.PAY_METHODS, x.method)}</select></label>
+    <label data-show-method ${!linked && ['credit', 'debt'].includes(type) ? 'hidden' : ''}>${tr('How was it paid?')}<select name="method" ${linked ? 'data-needs-customer' : ''}>${methodOptions(linked ? D.METHODS : D.PAY_METHODS, x.method)}</select></label>
     <label>${tr('Date')}<input name="date" type="date" required max="${today()}" value="${esc(x.date || today())}"></label>
     <label data-show-customer ${['credit', 'debt', 'repayment'].includes(type) ? '' : 'hidden'}>${tr('Customer name')}<input name="customer" maxlength="60" list="customers" value="${esc(x.customer || '')}" placeholder="${tr('e.g. {example}', { example: 'Thabo' })}"></label>
   </div><p class="muted" data-type-note>${typeNote(type)}</p><div class="actions"><button class="primary">${tr('Save')}</button><button type="button" class="secondary" data-close="1">${tr('Cancel')}</button></div>
   <p class="danger" data-err="tx" role="alert"></p>${customerNames()}</form></section>`;
 }
-const typeNote = type => ({ debt: tr('Money a customer already owed you before you used IBA. It is not counted as a sale.'), repayment: tr('A repayment is money received for an earlier credit sale. It is not a new sale.'), credit: tr('The sale counts now. The money counts when the customer pays.'), expense: tr('For ingredients you cook with, use “Record purchase” in Stock, so your food costs stay right.') }[type] || '');
+const typeNote = type => ({ debt: tr('Money a customer already owed you before you used IBA. It is not counted as a sale.'), repayment: tr('A repayment is money received for an earlier credit sale. It is not a new sale.'), credit: tr('The sale counts now. The money counts when the customer pays.'), expense: tr('If you bought ingredients, use “I bought something” in Stock, so your food costs stay right.') }[type] || '');
+const BIG_ICON = d => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const BIG = { sale: BIG_ICON('<path d="M12 5v14M5 12h14"/>'), spend: BIG_ICON('<path d="M5 12h14"/>'), back: BIG_ICON('<path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), other: BIG_ICON('<path d="M4 20h4L19 9l-4-4L4 16z"/>') };
 function moneyView() {
-  const t = D.totals(state.tx), owed = D.sumMoney(D.balances(state.tx).map(b => b.balance)), rows = filtered();
-  return hero(tr('Your money'), tr('Know where every rand goes.'), tr('Record a sale in seconds, then track expenses, payments and customer credit.'), `<div class="actions"><button class="secondary" data-go="records">${tr('Financial records')} →</button></div>`) +
-  `<div class="grid section">${metric(tr('Sales'), money(t.sales), tr('All recorded sales'))}${metric(tr('Money received'), money(t.moneyReceived), tr('Cash, card and EFT'))}${metric(tr('Estimated profit'), money(t.estimatedProfit), t.costKnown ? tr('After food costs and expenses') : tr('Some food costs not known'))}${metric(tr('Outstanding credit'), money(owed), tr('Still to collect'), true)}</div>
-  <section class="panel section" id="quicksale"><div class="sectionhead"><h3>${tr('Record')}</h3><span class="muted">${tr('Quick sale or a new record')}</span></div>
-    <div class="actions">${state.products.filter(p => !p.archived).map(p => `<button class="pill ${ui.quick && ui.quick.id === p.id ? 'active' : ''}" aria-pressed="${!!(ui.quick && ui.quick.id === p.id)}" data-quick="${esc(p.id)}">${esc(p.name)} · ${money(p.price)}</button>`).join('')}<button class="pill ${ui.txf ? 'active' : ''}" data-add="1">+ ${tr('New record')}</button></div>
-    ${ui.quick ? quickForm() : ''}${ui.txf ? txForm() : ''}</section>
-  <div class="grid two section"><div class="panel"><h3>${tr('Credit book')}</h3>${creditRows()}</div>${profitPanel(t)}</div>
-  <section class="panel section"><div class="sectionhead"><h3>${tr('Transaction history')}</h3><input id="search" type="search" aria-label="${tr('Search records')}" placeholder="${tr('Search records')}" value="${esc(ui.search)}" style="max-width:240px"></div>
-    <div class="actions toolbar">${['all', ...D.TX_TYPES].map(k => `<button class="pill ${ui.filter === k ? 'active' : ''}" aria-pressed="${ui.filter === k}" data-filter="${k}">${k === 'all' ? tr('All') : tr(TYPE_NAMES[k])}</button>`).join('')}</div>
+  const t = D.totals(state.tx.filter(x => x.date >= D.monthStart(today()))), owed = D.sumMoney(D.balances(state.tx).map(b => b.balance)), rows = filtered(), kind = ui.txf && ui.txf.fixed;
+  const big = (attr, icon, label, on) => `<button class="bigbtn ${on ? 'on' : ''}" data-${attr}="1">${icon}<span>${label}</span></button>`;
+  return hero(tr('Money'), tr('Your money'), tr('Record money coming in and going out.'), '', 'small-hero') +
+  `<section class="section" id="quicksale"><div class="bigbtns">${big('sell', BIG.sale, tr('I made a sale'), ui.quick)}${big('spend', BIG.spend, tr('I spent money'), kind === 'expense')}${big('paidback', BIG.back, tr('A customer paid me back'), kind === 'repayment')}${big('add', BIG.other, tr('Something else'), ui.txf && !kind && !ui.txf.edit)}</div>
+    ${savedBox()}${ui.quick ? quickForm() : ''}${ui.txf ? txForm() : ''}</section>
+  <section class="section"><div class="sectionhead"><h2>${tr('This month')}</h2><button class="link" data-go="records">${tr('Full records')} →</button></div>
+    <div class="grid">${metric(tr('Money from sales'), money(t.sales), tr('Cash, card, EFT and credit'))}${metric(tr('Money you received'), money(t.moneyReceived), tr('Cash, card and EFT'))}${metric(tr('Money spent'), money(t.moneyPaidOut), tr('Ingredients and other costs'))}${profitMetric(t, tr('Profit (estimate)'))}</div>
+    <details class="panel section"><summary>${tr('Show how this is worked out')}</summary>${profitPanel(t)}</details></section>
+  <section class="panel section" id="credit"><h2>${tr('Money customers owe you')}</h2>${creditRows()}</section>
+  <section class="panel section" id="history"><div class="sectionhead"><h2>${tr('Everything you recorded')}</h2></div>
+    ${state.tx.length ? `<div class="actions toolbar"><input id="search" type="search" aria-label="${tr('Search records')}" placeholder="${tr('Search records')}" value="${esc(ui.search)}" style="max-width:260px"><select id="txfilter" aria-label="${tr('Show')}" style="max-width:220px">${['all', ...D.TX_TYPES].map(k => option(k, k === 'all' ? T('Everything') : T(TYPE_NAMES[k]), ui.filter)).join('')}</select></div>` : ''}
     <div id="rows">${historyRows(rows)}</div></section>`;
 }
 
@@ -263,18 +315,19 @@ function assistantStatus() {
   if (c.state === 'configured') return { ok: false, label: T('Not tested yet'), text: `${T('Smart answers are set up, but not tested yet.')} ${voice}` };
   return { ok: false, label: T('Simple answers'), text: `${T('Smart answers are off. Simple answers from your records and recording entries still work.')} ${voice}` };
 }
-const PROMPTS = [[K('My profit today'), K('How much profit did I make today?')], [K('What to make'), K('How many of each product should I prepare tomorrow?')], [K('What to buy'), K('What should I buy for tomorrow?')], [K('Who owes me'), K('Who still owes me money?')], [K('Busiest day'), K('Which day do I sell the most?')]];
+const PROMPTS = [[K('My money today'), K('How much did I make today?')], [K('Best seller'), K('Which product sells the most?')], [K('Most profit'), K('Which product makes the most profit?')], [K('My spending'), K('What am I spending too much money on?')], [K('What to buy'), K('What should I buy?')], [K('Who owes me'), K('How much do customers owe me?')]];
 function bubble(m) {
   return `<div class="bubble ${m.role}" ${m.lang ? `lang="${m.lang}"` : ''}>${esc(m.text)}${m.english ? `<details><summary><small>English</small></summary><small class="muted" lang="en">${esc(m.english)}</small></details>` : ''}${m.unverified && m.unverified.length ? `<br><small class="danger">${tr('Check these amounts: they are not in your records. {list}', { list: m.unverified.join(', ') })}</small>` : ''}${m.note ? `<br><small class="muted">${esc(m.note)}</small>` : ''}${m.by ? `<br><small class="muted">${esc(m.by)}</small>` : ''}</div>`;
 }
-function voicePanel() {
+function voicePanel(saved = true) {
   const phase = Voice.phase;
   if (phase === 'recording') return `<p class="voice" role="status"><span class="dot"></span> <b>${tr('Listening…')}</b> <span id="voicetime">${Voice.clock()}</span> <button class="primary" type="button" data-voice="stop">${tr('Stop and write it out')}</button> <button class="secondary" type="button" data-voice="cancel">${tr('Cancel')}</button></p>`;
   if (phase === 'starting') return `<p role="status">${tr('Opening the microphone…')}</p>`;
   if (phase === 'working') return `<p role="status">${tr('Writing out your words…')} <button class="link" type="button" data-voice="cancel">${tr('Cancel')}</button></p>`;
+  if (!saved && ui.voiceFor !== 'draft') return '';
   return `${ui.voiceNote ? `<p class="note" role="status">${esc(ui.voiceNote)}</p>` : ''}
     ${ui.alternatives ? `<div class="panel note"><p><b>${tr('Which one did you say?')}</b></p><div class="actions">${ui.alternatives.map((a, i) => `<button class="secondary" type="button" data-alt="${i}" lang="${a.lang}">${esc(a.text)}</button>`).join('')}</div></div>` : ''}
-    ${Voice.saved.map(a => `<div class="stockrow note"><span>${tr('Recording kept on this device')} · ${esc(D.today(a.at))} ${esc(D.timeOf(a.at))}</span><span><button class="link" type="button" data-savedsend="${esc(a.id)}" ${Store.net.online ? '' : 'disabled'}>${tr('Write it out')}</button> <button class="link" type="button" data-saveddrop="${esc(a.id)}">${tr('Delete')}</button></span></div>`).join('')}`;
+    ${!saved ? '' : Voice.saved.map(a => `<div class="stockrow note"><span>${tr('Recording kept on this device')} · ${esc(D.today(a.at))} ${esc(D.timeOf(a.at))}</span><span><button class="link" type="button" data-savedsend="${esc(a.id)}" ${Store.net.online ? '' : 'disabled'}>${tr('Write it out')}</button> <button class="link" type="button" data-saveddrop="${esc(a.id)}">${tr('Delete')}</button></span></div>`).join('')}`;
 }
 function assistantView() {
   const s = assistantStatus(), msgs = ui.chat.length ? ui.chat : [{ role: 'assistant', text: T('Hello! Tell me what happened, for example “sold 2 kota for R60 cash”, “spent R50 on transport” or “Thabo took a kota on credit”. Or ask me about profit, credit, stock or tomorrow.') }];
@@ -291,23 +344,28 @@ function assistantView() {
 
 /* ---------- the entries the assistant understood: every field can be changed before saving ---------- */
 const PREVIEW_KINDS = ['sale', 'credit', 'repayment', 'debt', 'expense', 'purchase'];
-const payload = it => ({ kind: it.kind, productId: ['sale', 'credit', 'batch'].includes(it.kind) ? it.productId || null : null, stockId: it.kind === 'purchase' ? it.stockId || null : null, qty: it.qty === '' ? null : it.qty, unit: it.unit || null, amount: it.kind === 'batch' ? null : it.amount, name: it.name, method: it.method, customer: it.customer, date: it.date });
+const payload = it => ({ kind: it.kind, productId: ['sale', 'credit', 'batch'].includes(it.kind) ? it.productId || null : null, stockId: it.kind === 'purchase' ? it.stockId || null : null, qty: it.qty === '' ? null : it.qty, unit: it.unit || null, amount: it.kind === 'batch' ? null : it.amount, name: it.name, method: it.method, customer: it.customer, date: it.date, ...(it.short ? { allowShort: true } : {}) });
 // Problems that stop the owner from confirming, found with the same rules the server uses. null means the entry is fine.
 function previewCheck() {
-  const items = ui.pending.items, result = D.previewItems(state, items.map(payload));
+  const items = ui.pending.items;
+  for (const it of items) delete it.short;
+  let result = D.previewItems(state, items.map(payload));
+  // The sale really happened, so a stock count that is too low is mentioned but does not stop it.
+  if (result.some((r, i) => r.short && D.SALES.includes(items[i].kind))) { items.forEach((it, i) => { if (result[i].short && D.SALES.includes(it.kind)) it.short = true; }); result = D.previewItems(state, items.map(payload)); }
   return items.map((it, i) => {
     if ((it.choices && !it.productId && !it.noProduct) || (it.kind === 'batch' && !it.productId)) return { error: T('Choose the product.') };
     if (it.kind === 'purchase' && it.stockChoices && !it.stockId && !it.noStock) return { error: T('Choose the ingredient.') };
     if (it.kind === 'purchase' && it.stockId && !(num(it.qty) > 0) && D.findStock(state, it.stockId).tracking !== 'approx') return { error: T('Fill in how much you bought, so your stock is right.') };
     if (it.kind !== 'batch' && !(num(it.amount) > 0)) return { error: T('Fill in the amount.') };
     if (['credit', 'debt', 'repayment'].includes(it.kind) && !String(it.customer || '').trim()) return { error: T('Fill in the customer name.') };
-    return result[i].ok ? { cost: result[i].cost, produced: result[i].produced } : { error: I.message(lang, result[i].error) };
+    return result[i].ok ? { short: !!it.short, cost: result[i].cost, produced: result[i].produced } : { error: I.message(lang, result[i].error) };
   });
 }
+const SHORT_NOTE = K('Your stock count says there is not enough for this. You can still save the sale. Count your stock when you have time.');
 function previewNote(it, c) {
   if (c.error) return `<p class="danger" role="status">${esc(c.error)}</p>`;
   if (it.kind === 'batch') return `<p class="muted">${tr('Makes {n} items. The ingredients come off your stock when you confirm.', { n: c.produced })}</p>`;
-  if (D.SALES.includes(it.kind)) return `<p class="muted">${c.cost == null ? tr('The food cost is not known, so profit on this sale will be incomplete.') : tr('Food cost about {cost}.', { cost: money(c.cost) })}</p>`;
+  if (D.SALES.includes(it.kind)) return `${c.short ? `<p class="note">${tr(SHORT_NOTE)}</p>` : ''}<p class="muted">${c.cost == null ? tr('The food cost is not known yet. The sale is saved normally.') : tr('Food cost about {cost}.', { cost: money(c.cost) })}</p>`;
   return '';
 }
 function previewFields(it, i) {
