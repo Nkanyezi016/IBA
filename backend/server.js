@@ -266,9 +266,15 @@ function start({ demoAccount = null } = {}) {
     process.exit(1);
   });
   load().then(async () => {
-    if (demoAccount) {
-      const r = await L.ensureDemoAccount(store, auth, { reset: demoAccount === 'reset' });
+    const prepare = async reset => {
+      const r = await L.ensureDemoAccount(store, auth, { reset });
       console.log(`Demo account ${r.email} (${r.business}): ${{ new: 'created with sample records', kept: 'ready, records kept as they are', refreshed: 'sample records moved to today', reset: 'sample records put back' }[r.done]}.`);
+    };
+    if (demoAccount) await prepare(demoAccount === 'reset');
+    else if (config.demoAccount) {
+      // A server that stays on also needs sales for "today". Records that somebody changed are never touched.
+      const keep = () => prepare(false).catch(err => console.error(err.message));
+      await keep(); setInterval(keep, 6 * HOUR).unref();
     }
     server.listen(config.port, () => {
       const ai = AI.status();

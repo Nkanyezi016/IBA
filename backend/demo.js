@@ -119,13 +119,13 @@ const KEY = 'demo-seed-';
  *   reset     asked for: the samples are put back */
 async function ensureDemoAccount(store, auth, { reset = false, env = process.env } = {}) {
   const real = store.sql('SELECT COUNT(*) AS n FROM businesses WHERE is_demo = 0').get().n;
-  if (real) throw new HttpError(409, `This data folder holds ${real} real business(es), so the demo account is not created here. Start it with "npm run demo", which uses its own folder.`);
+  if (real) throw new HttpError(409, `This data folder holds ${real} real business(es), so the demo account is not created here. Give the demo its own data folder: "npm run demo" does that by itself, and on a server you set IBA_DATA to an empty folder.`);
   const { email, password } = accountOf(env);
   let user = store.sql('SELECT id FROM users WHERE username = ?').get(email), done = 'kept';
   if (!user) {
     user = { id: await auth.addUser(email, password) };
     done = 'new';
-  } else if (reset) await auth.setHash(user.id, password);
+  } else if (!await auth.login({ username: email, password }).then(() => true, () => false)) await auth.setHash(user.id, password); // the settings decide the password, so the sign-in always works
   const business = store.businessOf(user.id) || store.createBusiness({ ...BUSINESS, ownerId: user.id, demo: true });
   const last = store.sql(`SELECT key, result_json FROM idempotency_keys WHERE business_id = ? AND key LIKE '${KEY}%' ORDER BY created_at DESC, rowid DESC LIMIT 1`).get(business.id);
   const untouched = last && JSON.parse(last.result_json).rev === business.rev, old = last && last.key.slice(KEY.length, KEY.length + 10) !== today();

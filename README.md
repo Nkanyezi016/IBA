@@ -49,9 +49,22 @@ Open http://localhost:3000 and sign in:
 
 - **The menu is real, the records are not.** The names and prices come from the shop's menu. The six weeks of sales, customers, purchases and ingredient prices are made up, and the app says so on every page. Customers have "(sample)" after their name.
 - **To put the sample records back,** press **Reset demo** at the bottom of a page, or run `npm run demo -- --reset`. Starting the demo again keeps what you changed. If nobody changed anything, the records move up to today.
-- **It is kept apart from real businesses.** The demo has its own folder, `backend/demo-data`, and new accounts are off there. IBA refuses to create the demo account in a database that holds a real business. `npm start` never creates it. The password is stored as a hash.
+- **It is kept apart from real businesses.** The demo has its own folder, `backend/demo-data`, and new accounts are off there. IBA refuses to create the demo account in a database that holds a real business. `npm start` only creates it when you ask for it (see below). The password is stored as a hash.
 - **A kota uses a quarter loaf,** so 4 kotas use 1 loaf, and 8 use 2. Nobody measured the chips, achaar, lengola, polony, cheese and special, so IBA shows those amounts as "not known yet" and does not claim an exact profit. One egg, vienna, russian or burger per kota is marked as an estimate.
 - **Two things on the menu must be confirmed:** the R30 price, which was changed by hand, and "Special Cheese" in the R50 kota, which is listed as Special and Cheese.
+
+### The demo account on a deployed server
+
+Set this where your host keeps its environment variables, and start with `npm start` as usual:
+
+```text
+IBA_DEMO_ACCOUNT=1
+```
+
+IBA then creates the account with its sample records in the server's database, and keeps it there: what somebody records is still there after a restart or a new version. If nobody changed anything, the samples move up to today. New accounts are off, unless you also set `IBA_SIGNUP=1`.
+
+- **Use a disk that stays.** Set `IBA_DATA` to a folder on the permanent disk or volume of your host. Without one, the sign-in still works after a restart, but the records go back to the samples.
+- **Use an empty data folder.** If the database already holds another business, IBA does not create the account, and says so in the server log.
 
 This password is public. Do not use the demo account on a server with real customers.
 

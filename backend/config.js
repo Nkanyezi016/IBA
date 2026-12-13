@@ -23,11 +23,14 @@ function readConfig(env = process.env) {
   for (const name of ['ANTHROPIC_API_KEY', 'GOOGLE_API_KEY', 'VULAVULA_API_KEY'])
     if (env[name] && (/\s/.test(env[name].trim()) || /^(your|xxx|<)/i.test(env[name].trim()))) problems.push(`${name} does not look like a real key. Paste the key from the provider, or leave it empty.`);
   const production = env.NODE_ENV === 'production';
+  const demoAccount = flag('IBA_DEMO_ACCOUNT', false);
+  if (demoAccount && off((env.IBA_DEMO || '').trim())) problems.push('IBA_DEMO_ACCOUNT=1 needs the demo. Remove IBA_DEMO=0, or turn IBA_DEMO_ACCOUNT off.');
   const dataDir = path.resolve(env.IBA_DATA || path.join(__dirname, 'data'));
   return {
     problems, port, production, dataDir, dbFile: path.join(dataDir, 'iba.db'),
-    demo: flag('IBA_DEMO', !production),               // visitors may open a demo business
-    signup: flag('IBA_SIGNUP', true),                  // new owners may create an account
+    demoAccount,                                       // npm start also keeps the test account ready, for a deployed demo
+    demo: flag('IBA_DEMO', !production || demoAccount), // visitors may open a demo business
+    signup: flag('IBA_SIGNUP', !demoAccount),          // new owners may create an account. Off next to the test account, whose password is public
     trustProxy: flag('IBA_TRUST_PROXY', false),        // read the visitor's address from X-Forwarded-For
     secureCookies: flag('IBA_SECURE_COOKIES', production) // sign-in cookie only over HTTPS
   };
