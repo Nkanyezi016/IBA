@@ -181,6 +181,11 @@ async function api(req, res, url) {
     limits.take(`ai:${id}`, 20, MINUTE, 'You are sending messages very fast. Wait a moment and try again.');
     return reply(200, await assistant.reply(body, store.state(id)));
   }
+  if (req.method === 'POST' && pathname === '/api/products/draft') { // only prepares the form: saving is a separate step
+    const body = await readBody(req);
+    limits.take(`ai:${id}`, 20, MINUTE, 'You are sending messages very fast. Wait a moment and try again.');
+    return reply(200, await assistant.draftProduct(body, store.state(id)));
+  }
   if (req.method === 'POST' && pathname === '/api/ai/transcribe') {
     limits.take(`voice:${id}`, 10, MINUTE, 'You are sending recordings very fast. Wait a moment and try again.');
     const body = await readBody(req, AUDIO_LIMIT);

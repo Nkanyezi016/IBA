@@ -131,6 +131,8 @@ function act(question, method, path, body, text, inStock = false) {
   run(null, '', async () => { const r = await save(method, path, body); if (inStock) { notice(savedText(r, text), true); return ''; } return savedText(r, text); });
 }
 
+// What an open form remembers, with the key that makes a retry safe.
+function form0(extra) { return { key: newId(), ...extra }; }
 const FORMS = {
   authform: (form, v) => run(form, 'auth', async () => {
     await Store.signIn(ui.auth === 'register' ? '/api/auth/register' : '/api/auth/login', v);
@@ -180,9 +182,24 @@ const FORMS = {
     return '';
   }),
   productform: (form, v) => run(form, 'product', async () => {
-    const edit = ui.prodForm.edit, batchIngredients = [...form.querySelectorAll('[data-row]')].map(x => ({ stockId: x.querySelector('[name=rid]').value, qty: x.querySelector('[name=rqty]').value, unit: x.querySelector('[name=runit]').value }));
+    const edit = ui.prodForm.edit, batchIngredients = [...form.querySelectorAll('[data-row]')].map(x => { const id = x.querySelector('[name=rid]').value; return { ...(id === 'new' ? { name: x.querySelector('[name=rname]').value.trim() } : { stockId: id }), qty: x.querySelector('[name=rqty]').value, unit: x.querySelector('[name=runit]').value }; });
+    const had = new Set(state.stock.map(s => s.id)), chat = ui.prodForm.chat;
     const r = await save(edit ? 'PUT' : 'POST', edit ? `/api/products/${edit}` : '/api/products', { name: v.name, price: v.price, prep: v.prep, batchSize: v.prep === 'batch' ? v.batchSize : 1, packagingCost: v.packagingCost, extraCost: v.extraCost, batchIngredients }, ui.prodForm.key);
-    ui.prodForm = null; notice(savedText(r, T('{name} is saved.', { name: r.result.name })), true);
+    ui.prodForm = null;
+    // New ingredients have no stock and no price yet. The purchase form is opened with them, so the owner only fills in what was bought.
+    const fresh = state.stock.filter(s => !had.has(s.id));
+    if (fresh.length) ui.purchase = form0({ lines: fresh.map(s => ({ stockId: s.id })) });
+    const text = savedText(r, T('{name} is saved.', { name: r.result.name })) + (fresh.length ? ' ' + T(chat ? 'New ingredients: {list}. Before you can sell it, open Stock and record what you bought. The form is ready.' : 'New ingredients: {list}. Before you can sell it, record below what you bought, so IBA knows your stock and costs.', { list: fresh.map(s => s.name).join(', ') }) : '');
+    if (chat) { addChat({ role: 'assistant', text }); if (fresh.length) ui.stockTab = 'ingredients'; return ''; }
+    if (fresh.length) { ui.stockTab = 'ingredients'; ui.scrollTo = 'purchaseform-wrap'; }
+    notice(text, true);
+    return '';
+  }),
+  draftform: (form, v) => run(form, 'draft', async () => {
+    let r;
+    try { r = await Store.call('POST', '/api/products/draft', { text: v.text, lang }, { timeout: 100000 }); }
+    catch (e) { if (!e.net) throw e; r = IBAAssistant.presentProduct({ text: v.text }, state, lang); }
+    ui.prodForm = form0({ describe: ui.prodForm.describe, draft: { ...r.draft, text: r.text + (r.fallback ? ' ' + I.message(lang, r.fallback.message) : '') } });
     return '';
   }),
   batchform: (form, v) => run(form, 'batch', async () => {
@@ -231,6 +248,7 @@ async function sendChat(text, shown) {
   ui.thinking = false;
   addChat({ role: 'assistant', text: r.text, lang: r.lang, english: r.english, unverified: r.unverified, note: r.note ? I.message(lang, r.note) : '', by: r.by });
   if (r.kind === 'proposal') ui.pending = { key: newId(), items: r.items };
+  if (r.kind === 'product') ui.prodForm = form0({ draft: r.draft, chat: true });
   if (r.kind === 'clarify') ui.clarify = { partial: r.partial, options: r.options };
   return render();
 }
@@ -270,7 +288,7 @@ function editItem(el) {
 }
 
 /* ---------- taps. The name after data- says what happens ---------- */
-const form = extra => ({ key: newId(), ...extra });
+const form = form0;
 const CLICKS = {
   go: (v, a) => { if (a.stab) ui.stockTab = a.stab; if (a.shopday) ui.shop.when = 'tomorrow'; openPage(v); },
   auth: v => { ui.auth = v; render(); },
@@ -321,7 +339,7 @@ const CLICKS = {
   checkOpen: (v, a) => { ui.check = form({ stockId: a.stockid || null }); ui.purchase = null; ui.stockTab = 'ingredients'; ui.scrollTo = 'checkform-wrap'; render(); }, cclose: () => { ui.check = null; render(); },
   addrow: (v, a, b) => { b.closest('form').querySelector(`[data-rows="${v}"]`).insertAdjacentHTML('beforeend', v === 'purchase' ? purchaseRow() : recipeRow()); },
   rmrow: (v, a, b) => { const rows = b.closest('[data-rows]'); if (rows.children.length > 1) b.closest('[data-row]').remove(); purchaseTotal(); },
-  padd: () => { ui.prodForm = form(); render(); }, pedit: v => { ui.prodForm = form({ edit: v }); render(); }, pclose2: () => { ui.prodForm = null; render(); },
+  padd: () => { ui.prodForm = form({ describe: newId() }); render(); }, pedit: v => { ui.prodForm = form({ edit: v }); render(); }, pclose2: () => { ui.prodForm = null; render(); },
   pdel: v => act(T('Delete this product? Past sales keep their history.'), 'DELETE', `/api/products/${v}`, {}, T('The product was removed.'), true),
   batchOpen: v => { ui.batchOpen = form({ id: v }); render(); }, batchClose: () => { ui.batchOpen = null; render(); },
   undoPurchase: v => act(T('Undo this purchase? The ingredients come off your stock and the amount leaves your records.'), 'DELETE', `/api/purchases/${v}`, {}, T('The purchase was undone.'), true),
@@ -354,7 +372,7 @@ function purchaseTotal() {
 }
 document.addEventListener('change', e => {
   const el = e.target, f = el.form;
-  if (el.dataset.pick) { el.closest('[data-row]').outerHTML = (el.dataset.pick === 'purchase' ? purchaseRow : recipeRow)({ stockId: el.value }); return purchaseTotal(); }
+  if (el.dataset.pick) { el.closest('[data-row]').outerHTML = (el.dataset.pick === 'purchase' ? purchaseRow : recipeRow)(el.value === 'new' ? { name: '' } : { stockId: el.value }); return purchaseTotal(); }
   if (el.matches('[data-needs-customer]')) {
     const owes = ['Credit', 'credit', 'debt'].includes(el.value), who = f.querySelector('[data-show-customer]'), how = f.querySelector('[data-show-method]'), note = f.querySelector('[data-type-note]');
     who.hidden = !(owes || el.value === 'repayment');

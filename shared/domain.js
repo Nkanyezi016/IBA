@@ -653,6 +653,14 @@ function deleteProduction(state, id) {
 }
 
 /* ---------- products ---------- */
+// A recipe line with a name instead of an id: the ingredient with that name, or a new one without stock and without a price.
+// It is added together with the product, so either both are saved or neither.
+function ingredientNamed(state, r) {
+  const name = str(r.name, 60), found = state.stock.find(s => !s.archived && sameName(s.name, name));
+  if (found) return found;
+  const unit = normUnit(r.unit) || 'pieces';
+  return createIngredient(state, { name, tracking: 'exact', unit: unit === 'g' ? 'kg' : unit === 'ml' ? 'l' : unit });
+}
 function productInput(state, body, current) {
   const name = str(body.name, 60) || fail('Enter the product name.');
   if (!(num(body.price) > 0)) fail('Enter a selling price above zero.');
@@ -661,8 +669,8 @@ function productInput(state, body, current) {
   if (!['made', 'batch'].includes(prep)) fail('Choose made to order or batch production.');
   const batchSize = prep === 'batch' ? qtyInput(body.batchSize, 'Enter how many items one batch makes.', { whole: true }) : 1;
   const rows = Array.isArray(body.batchIngredients) ? body.batchIngredients : [];
-  const batchIngredients = rows.filter(r => r && r.stockId).map(r => {
-    const ing = ingredientOf(state, r.stockId);
+  const batchIngredients = rows.filter(r => r && (r.stockId || !blank(r.name))).map(r => {
+    const ing = r.stockId ? ingredientOf(state, r.stockId) : ingredientNamed(state, r);
     const qty = qtyInput(r.qty, `Enter how much ${ing.name} one ${prep === 'batch' ? 'batch' : 'item'} uses.`);
     const unit = normUnit(r.unit) || ing.unit;
     convert(1, unit, ing.unit, ing.name); // rejects incompatible units now, not at sale time

@@ -29,9 +29,10 @@ async function reply(body, state, d = {}) {
     ask.partial = null;
   }
   const local = () => A.localReply(ask, state, now);
+  const lang = A.replyLanguage(ask.lang, message, ask.fallback), rules = N.understand(message, state, { today: now });
+  if (rules.kind === 'product') return product(rules, state, lang, d);
   if (!AI.status(d).advice) return local();
 
-  const lang = A.replyLanguage(ask.lang, message, ask.fallback), rules = N.understand(message, state, { today: now });
   try {
     if (rules.kind !== 'question') {
       const found = await AI.extract({ message, date: now }, state, d);
@@ -47,6 +48,23 @@ async function reply(body, state, d = {}) {
     return { ...local(), fallback: { reason: REASONS[err.status] || 'failed', message: err.message } };
   }
 }
+// A product with its recipe, for the owner to check. Claude is asked only when the owner's own products cannot give the recipe.
+async function product(u, state, lang, d = {}) {
+  const local = A.presentProduct(u, state, lang);
+  if (!AI.status(d).advice || local.draft.source === 'similar' || local.draft.complete || !local.draft.name) return local;
+  try { return A.presentProduct(u, state, lang, await AI.draftProduct(u.text, state, d)); }
+  catch (err) {
+    if (!(err instanceof L.HttpError)) throw err;
+    return { ...local, fallback: { reason: REASONS[err.status] || 'failed', message: err.message } };
+  }
+}
+// The same for the "Describe it" box of the product form.
+async function draftProduct(body, state, d = {}) {
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if (!text) throw new L.HttpError(422, 'Describe the product first.');
+  if (text.length > AI.MAX_MESSAGE) throw new L.HttpError(422, `Keep messages under ${AI.MAX_MESSAGE} characters.`);
+  return product({ text }, state, body.lang === 'st' ? 'st' : 'en', d);
+}
 // Claude reads the sentence; the rules decide where money could be wrong: "5 for R25" (each or total?), a repayment by
 // someone who owes nothing, and whether "Thabo owes me R50" is a new sale or an old debt.
 function combine(items, rules, state, lang, now) {
@@ -56,4 +74,4 @@ function combine(items, rules, state, lang, now) {
   }
   return { kind: 'proposal', engine: 'claude', lang, text: A.proposalText(items, lang), items };
 }
-module.exports = { reply };
+module.exports = { reply, draftProduct };

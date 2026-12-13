@@ -141,9 +141,10 @@ function batchForm(p) {
       <button class="primary">${tr('Record batch')}</button><button type="button" class="link" data-batch-close="1">${tr('Cancel')}</button></div><p class="danger" data-err="batch" role="alert"></p></form>`;
 }
 function productForm() {
-  const edit = ui.prodForm.edit, x = (edit && D.findProduct(state, edit)) || {}, batch = x.prep === 'batch';
-  if (!activeStock().length) return `<section class="formpanel"><p>${tr('Add an ingredient first. A product needs a recipe, so IBA can work out its cost.')}</p><div class="actions"><button class="primary" data-stab="ingredients">${tr('Ingredients')}</button><button class="secondary" data-pclose2="1">${tr('Cancel')}</button></div></section>`;
+  const { edit, draft } = ui.prodForm, x = (edit && D.findProduct(state, edit)) || (draft ? { ...draft, batchIngredients: draft.rows } : {}), batch = x.prep === 'batch';
   return `<section class="formpanel" style="margin-top:12px"><div class="sectionhead"><h2>${edit ? tr('Edit product') : tr('Add product')}</h2><button class="link" data-pclose2="1" aria-label="${tr('Close')}">✕</button></div>
+  ${edit || ui.prodForm.chat ? '' : `<form id="draftform" data-keep="draft${ui.prodForm.describe}"><label>${tr('Describe it, and IBA fills in the form')}<textarea name="text" rows="2" maxlength="1000" required placeholder="${tr('e.g. {example}', { example: 'Russian kota R35 with cheese and chips' })}"></textarea></label><div class="actions" style="margin-top:10px"><button class="primary">${tr('Fill in for me')}</button></div><p class="danger" data-err="draft" role="alert"></p></form>`}
+  ${draft && !ui.prodForm.chat ? `<p class="note" role="status">${esc(draft.text)}</p>` : ''}
   <form id="productform" data-keep="${ui.prodForm.key}"><div class="formgrid">
       <label>${tr('Product name')}<input name="name" required maxlength="60" value="${esc(x.name || '')}" placeholder="${tr('e.g. {example}', { example: 'Standard kota' })}"></label>
       <label>${tr('Selling price per item (R)')}<input name="price" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${esc(x.price ?? '')}"></label>
@@ -156,10 +157,16 @@ function productForm() {
     <div class="actions"><button type="button" class="secondary" data-addrow="recipe">+ ${tr('Add ingredient')}</button></div>
     <div class="actions"><button class="primary">${tr('Save')}</button><button type="button" class="secondary" data-pclose2="1">${tr('Cancel')}</button></div><p class="danger" data-err="product" role="alert"></p></form></section>`;
 }
+// r.name without r.stockId is a new ingredient: it is added to the list when the product is saved.
 function recipeRow(r = {}) {
-  const s = D.findStock(state, r.stockId) || activeStock()[0];
-  return `<div class="line formgrid" data-row><label>${tr('Ingredient')}<select name="rid" data-pick="recipe">${ingOptions(s.id)}</select></label>
-    <label>${tr('Amount for one item or batch')}<input name="rqty" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.qty ?? '')}" required></label>
+  const s = r.name == null || r.stockId ? D.findStock(state, r.stockId) || activeStock()[0] : null;
+  const hint = r.guess ? `<small class="muted">${r.qty == null ? tr('Fill this in') : tr('Estimate: check it')}</small>` : '';
+  const pick = `<select name="rid" data-pick="recipe">${ingOptions(s ? s.id : '')}${option('new', T('+ New ingredient'), s ? '' : 'new')}</select>`;
+  if (!s) return `<div class="line formgrid" data-row><label>${tr('Ingredient')}${pick}<input name="rname" required maxlength="60" value="${esc(r.name || '')}" aria-label="${tr('Name of the new ingredient')}" placeholder="${tr('Name of the new ingredient')}"></label>
+    <label>${tr('Amount for one item or batch')}<input name="rqty" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.qty ?? '')}" required>${hint}</label>
+    <label>${tr('Unit')}<select name="runit">${IBARecipes.NEW_UNITS.map(u => option(u, u, r.unit)).join('')}</select></label><button type="button" class="link" data-rmrow>${tr('Remove')}</button></div>`;
+  return `<div class="line formgrid" data-row><label>${tr('Ingredient')}${pick}</label>
+    <label>${tr('Amount for one item or batch')}<input name="rqty" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.qty ?? '')}" required>${hint}</label>
     <label>${tr('Unit')}${unitSelect(s, 'runit', r.unit)}</label><button type="button" class="link" data-rmrow>${tr('Remove')}</button></div>`;
 }
 
